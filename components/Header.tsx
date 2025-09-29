@@ -55,6 +55,46 @@ const Header: React.FC = () => {
             Trắc nghiêm Online
           </span>
         </Link>
+        <nav className="hidden md:flex items-center space-x-8">
+          <Link
+            to="/"
+            className="text-gray-600 hover:text-sky-600 transition-colors duration-300"
+          >
+            Trang chủ
+          </Link>
+          <button
+            onClick={() => handleScrollTo("gioi-thieu")}
+            className="text-gray-600 hover:text-sky-600 transition-colors duration-300"
+          >
+            Giới thiệu
+          </button>
+          <a
+            href="#"
+            className="text-gray-600 hover:text-sky-600 transition-colors duration-300"
+          >
+            Khóa học
+          </a>
+          <a
+            href="#"
+            className="text-gray-600 hover:text-sky-600 transition-colors duration-300"
+          >
+            Liên hệ
+          </a>
+        </nav>
+        <div className="flex items-center space-x-4">
+          <Link
+            to="/login"
+            className="text-gray-600 hover:text-sky-600 font-medium transition-colors duration-300"
+          >
+            Đăng nhập
+          </Link>
+          <Link
+            to="/register"
+            className="bg-sky-600 text-white px-5 py-2.5 rounded-full hover:bg-sky-700 hover:shadow-sky-500/30 transform hover:-translate-y-0.5 transition-all duration-300 font-medium"
+          >
+            Đăng kí
+          </Link>
+        </div>
       </div>
     </header>
   );
