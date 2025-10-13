@@ -1,5 +1,6 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import Button from "./Button";
 
 const Logo = () => (
   <svg
@@ -33,27 +34,31 @@ const Logo = () => (
 const Header: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+
   const handleScrollTo = (id: string) => {
+    // Function to perform the scroll
     const scroll = () => {
       const element = document.getElementById(id);
       element?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
+    // If not on the homepage, navigate first, then scroll.
     if (location.pathname !== "/") {
       navigate("/");
+      // Use a timeout to ensure the DOM has updated after navigation
       setTimeout(scroll, 100);
     } else {
+      // If already on the homepage, just scroll
       scroll();
     }
   };
+
   return (
     <header className="bg-white/80 backdrop-blur-lg shadow-sm sticky top-0 z-50">
       <div className="container mx-auto px-6 py-4 flex justify-between items-center">
         <Link to="/" className="flex items-center space-x-3">
           <Logo />
-          <span className="text-xl font-bold text-slate-800">
-            Trắc nghiêm Online
-          </span>
+          <span className="text-xl font-bold text-slate-800">Luyện Thi</span>
         </Link>
         <nav className="hidden md:flex items-center space-x-8">
           <Link
@@ -64,7 +69,8 @@ const Header: React.FC = () => {
           </Link>
           <button
             onClick={() => handleScrollTo("gioi-thieu")}
-            className="text-gray-600 hover:text-sky-600 transition-colors duration-300"
+            className="text-gray-600 hover:text-sky-600 transition-colors duration-300 bg-transparent border-none cursor-pointer p-0 font-sans text-base"
+            style={{ fontFamily: "'Inter', sans-serif" }}
           >
             Giới thiệu
           </button>
@@ -82,21 +88,27 @@ const Header: React.FC = () => {
           </a>
         </nav>
         <div className="flex items-center space-x-4">
-          <Link
+          <Button
+            as={Link}
             to="/login"
-            className="text-gray-600 hover:text-sky-600 font-medium transition-colors duration-300"
+            variant="ghost"
+            size="md"
+            className="py-2.5 px-5 font-medium"
           >
             Đăng nhập
-          </Link>
-          <Link
+          </Button>
+          <Button
+            as={Link}
             to="/register"
-            className="bg-sky-600 text-white px-5 py-2.5 rounded-full hover:bg-sky-700 hover:shadow-sky-500/30 transform hover:-translate-y-0.5 transition-all duration-300 font-medium"
+            size="md"
+            className="rounded-full py-2.5 px-5 font-medium"
           >
-            Đăng kí
-          </Link>
+            Đăng ký
+          </Button>
         </div>
       </div>
     </header>
   );
 };
+
 export default Header;

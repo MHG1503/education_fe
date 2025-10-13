@@ -1,12 +1,12 @@
+import React from "react";
+
 const Footer: React.FC = () => {
   return (
     <footer className="bg-slate-800 text-slate-300">
       <div className="container mx-auto px-6 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           <div className="md:col-span-1">
-            <h3 className="text-xl text-white font-bold mb-4">
-              Trắc nghiệm online
-            </h3>
+            <h3 className="text-xl font-bold text-white mb-4">Luyện Thi</h3>
             <p>
               Nền tảng học và thi trực tuyến hàng đầu cho học sinh Việt Nam.
             </p>
@@ -14,7 +14,7 @@ const Footer: React.FC = () => {
               <strong>Hotline:</strong> 1900 123 456
             </p>
             <p>
-              <strong>Email:</strong> tracnghiem@gmail.com
+              <strong>Email:</strong> support@luyenthi.vn
             </p>
           </div>
           <div>

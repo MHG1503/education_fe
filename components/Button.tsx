@@ -1,17 +1,18 @@
 import React from "react";
-import { Link, LinkProps } from "react-router-dom";
+import { Link } from "react-router-dom";
+import type { LinkProps } from "react-router-dom";
 
 type BaseButtonProps = {
   children: React.ReactNode;
   onClick?: () => void;
-  className: string;
+  className?: string;
   variant?: "primary" | "secondary" | "danger" | "ghost" | "success" | "light";
   size?: "sm" | "md" | "lg";
   disabled?: boolean;
   type?: "button" | "submit" | "reset";
   as?: "button" | "a" | typeof Link;
-  to?: string;
-  href?: string;
+  to?: string; // for Link
+  href?: string; // for a
 };
 
 type ButtonProps = BaseButtonProps &
@@ -30,6 +31,7 @@ const Button: React.FC<ButtonProps> = ({
 }) => {
   const baseStyles =
     "inline-flex items-center justify-center font-bold rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 transition-all duration-300 transform disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none";
+
   const variantStyles = {
     primary:
       "bg-sky-600 text-white hover:bg-sky-700 focus:ring-sky-500 hover:-translate-y-0.5",
@@ -41,6 +43,7 @@ const Button: React.FC<ButtonProps> = ({
     light:
       "bg-slate-100 text-slate-700 hover:bg-slate-200 focus:ring-slate-300",
   };
+
   const sizeStyles = {
     sm: "px-4 py-2 text-sm",
     md: "px-6 py-2.5 text-base",
@@ -48,6 +51,7 @@ const Button: React.FC<ButtonProps> = ({
   };
 
   const combinedClassName = `${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`;
+
   const Component = as;
 
   if (Component === "a") {
@@ -60,6 +64,7 @@ const Button: React.FC<ButtonProps> = ({
       </a>
     );
   }
+
   if (Component === Link) {
     return (
       <Link className={combinedClassName} {...(rest as LinkProps)}>

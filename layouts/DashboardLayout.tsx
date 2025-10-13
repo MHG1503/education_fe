@@ -1,0 +1,148 @@
+import React from "react";
+import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
+
+interface NavLinkItem {
+  to: string;
+  icon: React.ReactNode;
+  text: string;
+  end?: boolean;
+}
+
+interface UserInfo {
+  name: string;
+  avatarUrl: string;
+  profileUrl: string;
+}
+
+interface DashboardLayoutProps {
+  basePath: string;
+  navLinks: NavLinkItem[];
+  profileLink: NavLinkItem;
+  userInfo: UserInfo;
+  pageTitles: { [key: string]: string };
+}
+
+const Logo = () => (
+  <svg
+    width="32"
+    height="32"
+    viewBox="0 0 32 32"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <path
+      d="M6 2L26 2C29.3137 2 32 4.68629 32 8V24C32 27.3137 29.3137 30 26 30H6C2.68629 30 0 27.3137 0 24V8C0 4.68629 2.68629 2 6 2Z"
+      fill="url(#paint0_linear_10_2)"
+    />
+    <path d="M10 22V10L16 14L22 10V22L16 18L10 22Z" fill="white" />
+    <defs>
+      <linearGradient
+        id="paint0_linear_10_2"
+        x1="0"
+        y1="0"
+        x2="32"
+        y2="32"
+        gradientUnits="userSpaceOnUse"
+      >
+        <stop stopColor="#38bdf8" />
+        <stop offset="1" stopColor="#312e81" />
+      </linearGradient>
+    </defs>
+  </svg>
+);
+
+const SidebarLink: React.FC<{
+  to: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  end?: boolean;
+}> = ({ to, icon, children, end }) => (
+  <NavLink
+    to={to}
+    end={end}
+    className={({ isActive }) =>
+      `flex items-center px-4 py-3 text-gray-300 transition-colors duration-200 hover:bg-slate-700 hover:text-white rounded-lg ${
+        isActive ? "bg-slate-700 text-white" : ""
+      }`
+    }
+  >
+    {icon}
+    <span className="mx-4 font-medium">{children}</span>
+  </NavLink>
+);
+
+const DashboardLayout: React.FC<DashboardLayoutProps> = ({
+  basePath,
+  navLinks,
+  profileLink,
+  userInfo,
+  pageTitles,
+}) => {
+  const location = useLocation();
+
+  const getTitle = (pathname: string): string => {
+    const relativePath =
+      pathname.substring(basePath.length).split("/")[1] || "index";
+    return pageTitles[relativePath] || pageTitles["index"] || "Dashboard";
+  };
+
+  const title = getTitle(location.pathname);
+
+  return (
+    <div className="flex h-screen bg-slate-100">
+      <aside className="flex flex-col w-64 bg-slate-800 text-white overflow-y-auto">
+        <div className="flex items-center justify-center h-20 border-b border-slate-700">
+          <Link to={basePath} className="flex items-center">
+            <Logo />
+            <span className="ml-3 text-xl font-bold">Luyện Thi</span>
+          </Link>
+        </div>
+        <nav className="flex-1 px-4 py-6 space-y-2">
+          {navLinks.map((link) => (
+            <SidebarLink
+              key={link.to}
+              to={link.to}
+              icon={link.icon}
+              end={link.end}
+            >
+              {link.text}
+            </SidebarLink>
+          ))}
+        </nav>
+        <div className="px-4 py-6 mt-auto border-t border-slate-700">
+          <SidebarLink to={profileLink.to} icon={profileLink.icon}>
+            {profileLink.text}
+          </SidebarLink>
+        </div>
+      </aside>
+
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <header className="flex justify-between items-center p-4 bg-white border-b">
+          <h1 className="text-2xl font-bold text-slate-800">{title}</h1>
+          <div className="flex items-center space-x-4">
+            <Link
+              to={userInfo.profileUrl}
+              className="flex items-center space-x-2 text-slate-600 hover:text-sky-600"
+            >
+              <span>Chào, {userInfo.name}</span>
+              <img
+                className="w-10 h-10 rounded-full object-cover"
+                src={userInfo.avatarUrl}
+                alt="User Avatar"
+              />
+            </Link>
+            <Link to="/" className="text-sm text-gray-600 hover:text-sky-600">
+              Đăng xuất
+            </Link>
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-slate-100 p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default DashboardLayout;
