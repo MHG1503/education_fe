@@ -11,8 +11,8 @@ type BaseButtonProps = {
   disabled?: boolean;
   type?: "button" | "submit" | "reset";
   as?: "button" | "a" | typeof Link;
-  to?: string; // for Link
-  href?: string; // for a
+  to?: string;
+  href?: string;
 };
 
 type ButtonProps = BaseButtonProps &
@@ -58,7 +58,7 @@ const Button: React.FC<ButtonProps> = ({
     return (
       <a
         className={combinedClassName}
-        {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
+        {...(rest as unknown as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
       >
         {children}
       </a>
