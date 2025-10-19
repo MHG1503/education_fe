@@ -1,13 +1,162 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Card from "../../components/Card";
+import Button from "../../components/Button";
+import { getUserExamResults } from "../../services/api";
+import type { ExamResult, PagedResponse } from "../../types";
 
 const HistoryPage: React.FC = () => {
+  const [resultsPage, setResultsPage] =
+    useState<PagedResponse<ExamResult> | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    const fetchHistory = async (page: number) => {
+      try {
+        setIsLoading(true);
+        const data = await getUserExamResults(page, 10); // 10 items per page
+        setResultsPage(data);
+        setError(null);
+      } catch (err) {
+        if (err instanceof Error) {
+          setError(err.message);
+        } else {
+          setError("Đã xảy ra lỗi không xác định.");
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchHistory(currentPage);
+  }, [currentPage]);
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage > 0 && newPage <= (resultsPage?.totalPages ?? 1)) {
+      setCurrentPage(newPage);
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const renderContent = () => {
+    if (isLoading) {
+      return (
+        <p className="text-center text-slate-500 py-8">Đang tải lịch sử...</p>
+      );
+    }
+    if (error) {
+      return <p className="text-center text-red-500 py-8">Lỗi: {error}</p>;
+    }
+    if (!resultsPage || resultsPage.content.length === 0) {
+      return (
+        <p className="text-center text-slate-500 py-8">
+          Bạn chưa hoàn thành bài kiểm tra nào.
+        </p>
+      );
+    }
+    return (
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-slate-200">
+          <thead className="bg-slate-50">
+            <tr>
+              <th
+                scope="col"
+                className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider"
+              >
+                Bài thi
+              </th>
+              <th
+                scope="col"
+                className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider"
+              >
+                Điểm số
+              </th>
+              <th
+                scope="col"
+                className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider"
+              >
+                Ngày hoàn thành
+              </th>
+              <th scope="col" className="relative px-6 py-3">
+                <span className="sr-only">Hành động</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="bg-white divide-y divide-slate-200">
+            {resultsPage.content.map((result) => (
+              <tr key={result.id}>
+                <td className="px-6 py-4 whitespace-nowrap">
+                  <div className="text-sm font-medium text-slate-900">
+                    {result.exam.title}
+                  </div>
+                  <div className="text-sm text-slate-500">
+                    {result.exam.description}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap">
+                  <span className="px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                    {result.score} / 10
+                  </span>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
+                  {formatDate(result.endTime)}
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                  <Button variant="light" size="sm">
+                    Xem chi tiết
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
+  const renderPagination = () => {
+    if (!resultsPage || resultsPage.totalPages <= 1) return null;
+
+    return (
+      <div className="mt-4 flex justify-between items-center">
+        <Button
+          onClick={() => handlePageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+          variant="light"
+          size="sm"
+        >
+          Trang trước
+        </Button>
+        <span className="text-sm text-slate-600">
+          Trang {currentPage} / {resultsPage.totalPages}
+        </span>
+        <Button
+          onClick={() => handlePageChange(currentPage + 1)}
+          disabled={currentPage === resultsPage.totalPages}
+          variant="light"
+          size="sm"
+        >
+          Trang sau
+        </Button>
+      </div>
+    );
+  };
+
   return (
     <Card>
       <h3 className="text-xl font-bold text-slate-800 mb-4">Lịch sử làm bài</h3>
-      <p className="text-slate-600">
-        Tính năng này đang được phát triển. Vui lòng quay lại sau!
-      </p>
+      {renderContent()}
+      {renderPagination()}
     </Card>
   );
 };

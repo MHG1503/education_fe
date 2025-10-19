@@ -106,12 +106,6 @@ const teacherProfileLink = {
   ),
 };
 
-const teacherInfo = {
-  name: "Thầy ABC",
-  avatarUrl: "https://i.pravatar.cc/150?u=teacher",
-  profileUrl: "/teacher/profile",
-};
-
 const teacherPageTitles = {
   index: "Bảng điều khiển",
   classes: "Quản lý lớp",
@@ -126,7 +120,6 @@ const TeacherLayout: React.FC = () => {
       basePath="/teacher"
       navLinks={teacherNavLinks}
       profileLink={teacherProfileLink}
-      userInfo={teacherInfo}
       pageTitles={teacherPageTitles}
     />
   );

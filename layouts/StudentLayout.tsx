@@ -106,12 +106,6 @@ const studentProfileLink = {
   ),
 };
 
-const studentInfo = {
-  name: "Nguyễn Văn A",
-  avatarUrl: "https://i.pravatar.cc/150?u=student",
-  profileUrl: "/student/profile",
-};
-
 const studentPageTitles = {
   index: "Bảng điều khiển",
   practice: "Luyện tập",
@@ -127,7 +121,6 @@ const StudentLayout: React.FC = () => {
       basePath="/student"
       navLinks={studentNavLinks}
       profileLink={studentProfileLink}
-      userInfo={studentInfo}
       pageTitles={studentPageTitles}
     />
   );

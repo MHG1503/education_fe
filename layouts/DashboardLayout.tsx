@@ -1,5 +1,12 @@
-import React from "react";
-import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import {
+  NavLink,
+  Outlet,
+  Link,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import type { User } from "../types";
 
 interface NavLinkItem {
   to: string;
@@ -8,17 +15,10 @@ interface NavLinkItem {
   end?: boolean;
 }
 
-interface UserInfo {
-  name: string;
-  avatarUrl: string;
-  profileUrl: string;
-}
-
 interface DashboardLayoutProps {
   basePath: string;
   navLinks: NavLinkItem[];
   profileLink: NavLinkItem;
-  userInfo: UserInfo;
   pageTitles: { [key: string]: string };
 }
 
@@ -75,18 +75,50 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   basePath,
   navLinks,
   profileLink,
-  userInfo,
   pageTitles,
 }) => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem("user");
+    if (storedUser) {
+      setUser(JSON.parse(storedUser));
+    } else {
+      // If no user data, redirect to login
+      navigate("/login");
+    }
+  }, [navigate]);
+
+  const handleLogout = () => {
+    localStorage.removeItem("user");
+    localStorage.removeItem("authToken");
+    navigate("/login");
+  };
 
   const getTitle = (pathname: string): string => {
-    const relativePath =
-      pathname.substring(basePath.length).split("/")[1] || "index";
-    return pageTitles[relativePath] || pageTitles["index"] || "Dashboard";
+    const pathSegments = pathname
+      .substring(basePath.length)
+      .split("/")
+      .filter(Boolean);
+    const primaryPath = pathSegments[0] || "index";
+
+    if (primaryPath === "quiz" && pathSegments[1]) {
+      return pageTitles["quiz"] || "Làm bài kiểm tra";
+    }
+    if (primaryPath === "exams" && pathSegments[1]) {
+      return pageTitles["exams"] || "Ngân hàng đề";
+    }
+
+    return pageTitles[primaryPath] || pageTitles["index"] || "Dashboard";
   };
 
   const title = getTitle(location.pathname);
+
+  const avatarUrl = basePath.includes("student")
+    ? `https://i.pravatar.cc/150?u=${user?.username}`
+    : `https://i.pravatar.cc/150?u=teacher-${user?.username}`;
 
   return (
     <div className="flex h-screen bg-slate-100">
@@ -121,19 +153,22 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           <h1 className="text-2xl font-bold text-slate-800">{title}</h1>
           <div className="flex items-center space-x-4">
             <Link
-              to={userInfo.profileUrl}
+              to={profileLink.to}
               className="flex items-center space-x-2 text-slate-600 hover:text-sky-600"
             >
-              <span>Chào, {userInfo.name}</span>
+              <span>Chào, {user?.username || "User"}</span>
               <img
                 className="w-10 h-10 rounded-full object-cover"
-                src={userInfo.avatarUrl}
+                src={avatarUrl}
                 alt="User Avatar"
               />
             </Link>
-            <Link to="/" className="text-sm text-gray-600 hover:text-sky-600">
+            <button
+              onClick={handleLogout}
+              className="text-sm text-gray-600 hover:text-sky-600"
+            >
               Đăng xuất
-            </Link>
+            </button>
           </div>
         </header>
 

@@ -5,11 +5,11 @@ import AuthRoleSwitcher from "../components/auth/AuthRoleSwitcher";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import { login } from "../services/api";
-import type { Role } from "../types";
+import type { Role, ApiRole } from "../types";
 
 const LoginPage: React.FC = () => {
   const [role, setRole] = useState<Role>("student");
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -21,13 +21,13 @@ const LoginPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const data = await login({ email, password });
+      const data = await login({ username, password });
 
-      const userRole = data?.role?.toLowerCase();
+      const userRole: ApiRole = data.user.role;
 
-      if (userRole === "student") {
+      if (userRole === "USER") {
         navigate("/student");
-      } else if (userRole === "teacher") {
+      } else if (userRole === "ADMIN") {
         navigate("/teacher");
       } else {
         throw new Error(
@@ -57,14 +57,14 @@ const LoginPage: React.FC = () => {
 
       <form onSubmit={handleSubmit} className="space-y-6 pt-4">
         <Input
-          id="email"
-          label="Email hoặc Tên đăng nhập"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          id="username"
+          label="Tên đăng nhập"
+          type="text"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
           required
           variant="dark"
-          autoComplete="email"
+          autoComplete="username"
         />
 
         <div>
