@@ -6,7 +6,13 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import type { User } from "../types";
+
+// ✅ Định nghĩa User cứng trong file này
+interface User {
+  id: number;
+  username: string;
+  role: "student" | "teacher";
+}
 
 interface NavLinkItem {
   to: string;
@@ -83,13 +89,22 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
+
     if (storedUser) {
       setUser(JSON.parse(storedUser));
     } else {
-      // If no user data, redirect to login
-      navigate("/login");
+      // ✅ Nếu chưa có user trong localStorage thì tạo user mặc định
+      const defaultUser: User = {
+        id: 1,
+        username: basePath.includes("student")
+          ? "student_demo"
+          : "teacher_demo",
+        role: basePath.includes("student") ? "student" : "teacher",
+      };
+      setUser(defaultUser);
+      localStorage.setItem("user", JSON.stringify(defaultUser));
     }
-  }, [navigate]);
+  }, [basePath]);
 
   const handleLogout = () => {
     localStorage.removeItem("user");
@@ -129,6 +144,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             <span className="ml-3 text-xl font-bold">Luyện Thi</span>
           </Link>
         </div>
+
         <nav className="flex-1 px-4 py-6 space-y-2">
           {navLinks.map((link) => (
             <SidebarLink
@@ -141,6 +157,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             </SidebarLink>
           ))}
         </nav>
+
         <div className="px-4 py-6 mt-auto border-t border-slate-700">
           <SidebarLink to={profileLink.to} icon={profileLink.icon}>
             {profileLink.text}
@@ -156,7 +173,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               to={profileLink.to}
               className="flex items-center space-x-2 text-slate-600 hover:text-sky-600"
             >
-              <span>Chào, {user?.username || "User"}</span>
+              <span>Chào, {user?.username}</span>
               <img
                 className="w-10 h-10 rounded-full object-cover"
                 src={avatarUrl}

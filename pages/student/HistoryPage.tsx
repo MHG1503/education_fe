@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
-import { getUserExamResults } from "../../services/api";
+import apiService from "../../services/api";
 import type { ExamResult, PagedResponse } from "../../types";
+import ResultDetailModal from "../../components/modals/ResultDetailModal";
 
 const HistoryPage: React.FC = () => {
   const [resultsPage, setResultsPage] =
@@ -11,11 +12,13 @@ const HistoryPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
 
+  const [selectedResultId, setSelectedResultId] = useState<number | null>(null);
+
   useEffect(() => {
     const fetchHistory = async (page: number) => {
       try {
         setIsLoading(true);
-        const data = await getUserExamResults(page, 10); // 10 items per page
+        const data = await apiService.exam_results.getListByUser(page, 10); // 10 items per page
         setResultsPage(data);
         setError(null);
       } catch (err) {
@@ -112,7 +115,11 @@ const HistoryPage: React.FC = () => {
                   {formatDate(result.endTime)}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                  <Button variant="light" size="sm">
+                  <Button
+                    variant="light"
+                    size="sm"
+                    onClick={() => setSelectedResultId(result.id)}
+                  >
                     Xem chi tiết
                   </Button>
                 </td>
@@ -153,11 +160,22 @@ const HistoryPage: React.FC = () => {
   };
 
   return (
-    <Card>
-      <h3 className="text-xl font-bold text-slate-800 mb-4">Lịch sử làm bài</h3>
-      {renderContent()}
-      {renderPagination()}
-    </Card>
+    <>
+      <Card>
+        <h3 className="text-xl font-bold text-slate-800 mb-4">
+          Lịch sử làm bài
+        </h3>
+        {renderContent()}
+        {renderPagination()}
+      </Card>
+
+      {selectedResultId && (
+        <ResultDetailModal
+          resultId={selectedResultId}
+          onClose={() => setSelectedResultId(null)}
+        />
+      )}
+    </>
   );
 };
 

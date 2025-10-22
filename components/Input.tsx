@@ -24,8 +24,11 @@ const Input: React.FC<InputProps> = ({
     variant === "light" ? "px-3 py-2 border rounded-md" : "focus:ring-0"
   } ${className}`;
 
+  // Ensure value is never null or undefined to prevent controlled/uncontrolled error
+  const props = { ...rest, value: rest.value ?? "" };
+
   if (!label) {
-    return <input id={id} className={combinedClassName} {...rest} />;
+    return <input id={id} className={combinedClassName} {...props} />;
   }
 
   return (
@@ -38,7 +41,7 @@ const Input: React.FC<InputProps> = ({
       >
         {label}
       </label>
-      <input id={id} className={`${combinedClassName} mt-1`} {...rest} />
+      <input id={id} className={`${combinedClassName} mt-1`} {...props} />
     </div>
   );
 };

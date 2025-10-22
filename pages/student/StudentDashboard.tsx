@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
-import { getExams, getUserExamResults } from "../../services/api";
+import apiService from "../../services/api";
 import type { Exam, ExamResult } from "../../types";
 
 interface DisplayExam extends Exam {
@@ -19,19 +19,22 @@ const StudentDashboard: React.FC = () => {
     const fetchDashboardData = async () => {
       try {
         setIsLoading(true);
+        // Fetch both exams and user's past results concurrently
         const [examsResponse, resultsResponse] = await Promise.all([
-          getExams(1, 20),
-          getUserExamResults(1, 100),
+          apiService.exams.getList(1, 20), // Fetch first 20 exams
+          apiService.exam_results.getListByUser(1, 100), // Fetch up to 100 recent results
         ]);
 
         const availableExams = examsResponse.content;
         const userResults = resultsResponse.content;
 
+        // Create a map of completed exam IDs for quick lookup
         const resultsMap = new Map<number, ExamResult>();
         userResults.forEach((result) => {
           resultsMap.set(result.exam.id, result);
         });
 
+        // Combine the data to determine the status of each exam
         const examsWithStatus: DisplayExam[] = availableExams.map((exam) => {
           const result = resultsMap.get(exam.id);
           if (result) {
@@ -43,7 +46,7 @@ const StudentDashboard: React.FC = () => {
           }
           return {
             ...exam,
-            status: "available",
+            status: "available", // For now, all non-completed exams are available
           };
         });
 
@@ -75,6 +78,8 @@ const StudentDashboard: React.FC = () => {
             <Button
               variant="secondary"
               size="sm"
+              as={Link}
+              to="/student/history"
               className="rounded-full px-5 font-medium bg-slate-500 hover:bg-slate-600"
             >
               Xem lại

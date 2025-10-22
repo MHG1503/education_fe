@@ -40,8 +40,10 @@ function App() {
           <Route index element={<TeacherDashboard />} />
           <Route path="profile" element={<TeacherProfilePage />} />
           <Route path="classes" element={<ClassesPage />} />
-          <Route path="exams" element={<ExamsPage />} />
-          <Route path="exams/:subjectId" element={<SubjectExamsPage />} />
+          <Route path="exams">
+            <Route index element={<ExamsPage />} />
+            <Route path=":id" element={<SubjectExamsPage />} />
+          </Route>
           <Route path="reports" element={<ReportsPage />} />
         </Route>
       </Routes>

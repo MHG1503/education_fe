@@ -1,14 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthLayout from "../layouts/AuthLayout";
-import AuthRoleSwitcher from "../components/auth/AuthRoleSwitcher";
 import Button from "../components/Button";
 import Input from "../components/Input";
-import { login } from "../services/api";
-import type { Role, ApiRole } from "../types";
+import apiService from "../services/api";
 
 const LoginPage: React.FC = () => {
-  const [role, setRole] = useState<Role>("student");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -21,9 +18,23 @@ const LoginPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const data = await login({ username, password });
+      const loginData = await apiService.auth.login({ username, password });
 
-      const userRole: ApiRole = data.user.role;
+      if (!loginData || !loginData.token) {
+        throw new Error(
+          "Thông tin đăng nhập không hợp lệ hoặc không nhận được token."
+        );
+      }
+
+      // Layout dashboard yêu cầu 'user' và 'token' trong localStorage
+      localStorage.setItem("token", loginData.token);
+      const userToStore = {
+        username: loginData.username,
+        role: loginData.role,
+      };
+      localStorage.setItem("user", JSON.stringify(userToStore));
+
+      const userRole: string = loginData.role;
 
       if (userRole === "USER") {
         navigate("/student");
@@ -53,9 +64,7 @@ const LoginPage: React.FC = () => {
       footerLinkText="Đăng ký"
       footerTo="/register"
     >
-      <AuthRoleSwitcher role={role} setRole={setRole} />
-
-      <form onSubmit={handleSubmit} className="space-y-6 pt-4">
+      <form onSubmit={handleSubmit} className="space-y-6">
         <Input
           id="username"
           label="Tên đăng nhập"

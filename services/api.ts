@@ -1,241 +1,176 @@
-import axios from "axios";
+import { axiosClient } from "./axiosClient";
 import type {
   LoginRequest,
   RegisterRequest,
   LoginResponse,
   RegisterResponse,
   Subject,
+  SaveSubjectRequest,
   Question,
   SaveQuestionRequest,
+  ListQuestionsRequest,
   PagedResponse,
   Exam,
-  ExamResult,
   SubmitExamRequest,
+  ExamResult,
+  ExamResultDetail,
+  SaveExamRequest,
+  AssignQuestionsRequest,
+  RemoveQuestionsRequest,
 } from "../types";
 
-const BASE_URL = "http://localhost:7000/api";
-const publicApiClient = axios.create({
-  baseURL: BASE_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
-
-const privateApiClient = axios.create({
-  baseURL: BASE_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
-
-privateApiClient.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem("authToken");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
-
-const handleApiError = (error: unknown): never => {
-  let errorMessage = "Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.";
-
-  if (axios.isAxiosError(error)) {
-    if (error.response) {
-      if (error.response.status === 401 || error.response.status === 403) {
-        logout();
-        window.location.href = "/login";
+const api = {
+  // Auth
+  auth: {
+    login: async (data: LoginRequest): Promise<LoginResponse> => {
+      const res = await axiosClient.post("/auth/login", data);
+      console.log(res);
+      // FIX: The actual response data is in res.data. Return res.data to match LoginResponse type.
+      if (res.data.token) {
+        localStorage.setItem("token", res.data.token);
       }
-      const responseData = error.response.data;
-      if (
-        typeof responseData === "object" &&
-        responseData !== null &&
-        "message" in responseData &&
-        typeof (responseData as { message: unknown }).message === "string"
-      ) {
-        errorMessage = (responseData as { message: string }).message;
-      } else {
-        errorMessage =
-          error.response.statusText || `Lỗi ${error.response.status}`;
-      }
-    } else if (error.request) {
-      errorMessage =
-        "Không nhận được phản hồi từ máy chủ. Vui lòng kiểm tra kết nối mạng.";
-    } else {
-      errorMessage = error.message;
-    }
-  } else if (error instanceof Error) {
-    errorMessage = error.message;
-  }
+      return res.data;
+    },
 
-  throw new Error(errorMessage);
+    register: async (data: RegisterRequest): Promise<RegisterResponse> => {
+      const res = await axiosClient.post("/auth/register", data);
+      return res.data;
+    },
+
+    logout: () => localStorage.removeItem("token"),
+  },
+
+  // Exam Results
+  exam_results: {
+    getList: async (
+      pageNum = 1,
+      pageSize = 10
+    ): Promise<PagedResponse<ExamResult>> => {
+      const res = await axiosClient.get(
+        `/exam_result/list?pageNum=${pageNum}&pageSize=${pageSize}`
+      );
+      return res.data;
+    },
+    getListByUser: async (
+      pageNum = 1,
+      pageSize = 10
+    ): Promise<PagedResponse<ExamResult>> => {
+      const res = await axiosClient.get(
+        `/exam_result/list_by_user?pageNum=${pageNum}&pageSize=${pageSize}`
+      );
+      return res.data;
+    },
+    getDetail: async (id: number): Promise<ExamResultDetail> => {
+      const res = await axiosClient.get(`/exam_result/detail?id=${id}`);
+      return res.data;
+    },
+    submitExam: async (data: SubmitExamRequest): Promise<void> => {
+      await axiosClient.post("/exam_result/submit_exam", data);
+    },
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/exam_result/delete?id=${id}`);
+    },
+  },
+
+  // Exams (Students & Teachers)
+  exams: {
+    getList: async (
+      pageNum = 1,
+      pageSize = 10
+    ): Promise<PagedResponse<Exam>> => {
+      const res = await axiosClient.get(
+        `/exams/list?pageNum=${pageNum}&pageSize=${pageSize}`
+      );
+      return res.data;
+    },
+
+    getDetail: async (id: number): Promise<Exam> => {
+      const res = await axiosClient.get(`/exams/detail?id=${id}`);
+      return res.data;
+    },
+
+    save: async (data: SaveExamRequest): Promise<Exam> => {
+      const res = await axiosClient.post("/exams/save", data);
+      return res.data;
+    },
+
+    assignQuestions: async (data: AssignQuestionsRequest): Promise<void> => {
+      await axiosClient.post("/exams/assign-question", data);
+    },
+
+    removeQuestions: async (data: RemoveQuestionsRequest): Promise<void> => {
+      await axiosClient.delete("/exams/remove-question", { data });
+    },
+
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/exams/delete?id=${id}`);
+    },
+  },
+
+  // Subjects (Teachers)
+  subjects: {
+    getList: async (
+      pageNum = 0,
+      pageSize = 50
+    ): Promise<PagedResponse<Subject>> => {
+      const res = await axiosClient.get(
+        `/subjects/list?pageNum=${pageNum}&pageSize=${pageSize}`
+      );
+      return res.data;
+    },
+
+    getDetail: async (id: number): Promise<Subject> => {
+      const res = await axiosClient.get(`/subjects/detail?id=${id}`);
+      return res.data;
+    },
+
+    save: async (data: SaveSubjectRequest): Promise<Subject> => {
+      const res = await axiosClient.post("/subjects/save", data);
+      return res.data;
+    },
+
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/subjects/delete?id=${id}`);
+    },
+  },
+
+  // Questions (Teachers)
+  questions: {
+    getList: async (
+      data: ListQuestionsRequest
+    ): Promise<PagedResponse<Question>> => {
+      const res = await axiosClient.post("/questions/list", data);
+      return res.data;
+    },
+
+    getDetail: async (id: number): Promise<Question> => {
+      const res = await axiosClient.get(`/questions/detail?id=${id}`);
+      return res.data;
+    },
+
+    save: async (data: SaveQuestionRequest): Promise<Question> => {
+      const res = await axiosClient.post("/questions/save", data);
+      return res.data;
+    },
+
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/questions/delete?id=${id}`);
+    },
+
+    importFile: async (formData: FormData): Promise<void> => {
+      await axiosClient.post("/questions/import-file", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+    },
+  },
 };
 
-// ===================================
-// Authentication APIs
-// ===================================
-
-export const login = async (
-  credentials: LoginRequest
-): Promise<LoginResponse> => {
-  try {
-    const response = await publicApiClient.post<LoginResponse>(
-      "/auth/login",
-      credentials
-    );
-    if (response.data.token && response.data.user) {
-      localStorage.setItem("authToken", response.data.token);
-      localStorage.setItem("user", JSON.stringify(response.data.user));
-    }
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
+const apiService = {
+  auth: api.auth,
+  exams: api.exams,
+  exam_results: api.exam_results,
+  subjects: api.subjects,
+  questions: api.questions,
 };
 
-export const register = async (
-  details: RegisterRequest
-): Promise<RegisterResponse> => {
-  try {
-    const response = await publicApiClient.post<RegisterResponse>(
-      "/auth/register",
-      details
-    );
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
-};
-
-export const logout = () => {
-  localStorage.removeItem("authToken");
-  localStorage.removeItem("user");
-};
-
-// ===================================
-// Exam APIs (for Students)
-// ===================================
-
-export const getExams = async (
-  pageNum = 1,
-  pageSize = 10
-): Promise<PagedResponse<Exam>> => {
-  try {
-    const response = await privateApiClient.get(
-      `/exams/list?pageNum=${pageNum}&pageSize=${pageSize}`
-    );
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
-};
-
-export const getExamDetail = async (id: number): Promise<Exam> => {
-  try {
-    const response = await privateApiClient.get(`/exams/detail?id=${id}`);
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
-};
-
-export const getUserExamResults = async (
-  pageNum = 1,
-  pageSize = 10
-): Promise<PagedResponse<ExamResult>> => {
-  try {
-    const response = await privateApiClient.get(
-      `/exam_result/list_by_user?pageNum=${pageNum}&pageSize=${pageSize}`
-    );
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
-};
-
-export const submitExam = async (
-  submission: SubmitExamRequest
-): Promise<ExamResult> => {
-  try {
-    // NOTE: The API spec does not have an endpoint for submitting exams.
-    // Assuming a POST to `/api/exam_result/submit` based on common practice.
-    const response = await privateApiClient.post<ExamResult>(
-      "/exam_result/submit",
-      submission
-    );
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
-};
-
-// ===================================
-// Subject APIs (for Teachers)
-// ===================================
-
-export const getSubjects = async (
-  pageNum = 0,
-  pageSize = 50
-): Promise<PagedResponse<Subject>> => {
-  try {
-    const response = await privateApiClient.get(
-      `/subjects/list?pageNum=${pageNum}&pageSize=${pageSize}`
-    );
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
-};
-
-export const getSubjectDetail = async (id: number): Promise<Subject> => {
-  try {
-    const response = await privateApiClient.get(`/subjects/detail?id=${id}`);
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
-};
-
-// ===================================
-// Question APIs (for Teachers)
-// ===================================
-
-export const listQuestions = async (
-  subjectId: number,
-  pageNum = 0,
-  pageSize = 100
-): Promise<PagedResponse<Question>> => {
-  try {
-    const payload = { subjectId, pageNum, pageSize };
-    const response = await privateApiClient.post("/questions/list", payload);
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
-};
-
-export const saveQuestion = async (
-  questionData: SaveQuestionRequest
-): Promise<Question> => {
-  try {
-    const response = await privateApiClient.post<Question>(
-      "/questions/save",
-      questionData
-    );
-    return response.data;
-  } catch (error) {
-    return handleApiError(error);
-  }
-};
-
-export const deleteQuestion = async (id: number): Promise<void> => {
-  try {
-    await privateApiClient.delete(`/questions/delete?id=${id}`);
-  } catch (error) {
-    handleApiError(error);
-  }
-};
+export default apiService;

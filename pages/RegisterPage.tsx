@@ -1,25 +1,24 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthLayout from "../layouts/AuthLayout";
-import AuthRoleSwitcher from "../components/auth/AuthRoleSwitcher";
 import Button from "../components/Button";
 import Input from "../components/Input";
-import { register } from "../services/api";
-import type { Role } from "../types";
+import apiService from "../services/api";
 
 const RegisterPage: React.FC = () => {
-  const [role, setRole] = useState<Role>("student");
-  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
 
     if (password !== confirmPassword) {
       setError("Mật khẩu không khớp!");
@@ -29,25 +28,18 @@ const RegisterPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const data = await register({
-        fullName,
+      await apiService.auth.register({
+        username,
         email,
         password,
-        role,
       });
 
-      const userRole = data?.role?.toLowerCase();
-      if (userRole === "student") {
-        navigate("/student");
-      } else if (userRole === "teacher") {
-        navigate("/teacher");
-      } else {
-        if (role === "student") {
-          navigate("/student");
-        } else {
-          navigate("/teacher");
-        }
-      }
+      setSuccess(
+        "Đăng ký tài khoản thành công! Bạn sẽ được chuyển đến trang đăng nhập."
+      );
+      setTimeout(() => {
+        navigate("/login");
+      }, 2000);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
@@ -61,29 +53,22 @@ const RegisterPage: React.FC = () => {
 
   return (
     <AuthLayout
-      title="Tạo tài khoản"
-      subtitle="Nhanh chóng và dễ dàng, hãy bắt đầu ngay."
+      title="Tạo tài khoản Học sinh"
+      subtitle="Bắt đầu hành trình học tập của bạn ngay hôm nay."
       footerText="Đã có tài khoản?"
       footerLinkText="Đăng nhập"
       footerTo="/login"
     >
-      <AuthRoleSwitcher
-        role={role}
-        setRole={setRole}
-        studentText="Tôi là Học sinh"
-        teacherText="Tôi là Giáo viên"
-      />
-
-      <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+      <form onSubmit={handleSubmit} className="space-y-6 pt-4">
         <Input
-          id="fullName"
-          label="Họ và tên"
+          id="username"
+          label="Tên đăng nhập"
           type="text"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
           required
           variant="dark"
-          autoComplete="name"
+          autoComplete="username"
         />
 
         <Input
@@ -121,12 +106,15 @@ const RegisterPage: React.FC = () => {
         {error && (
           <p className="text-red-400 text-sm text-center !mt-4">{error}</p>
         )}
+        {success && (
+          <p className="text-green-400 text-sm text-center !mt-4">{success}</p>
+        )}
 
         <div className="pt-2">
           <Button
             type="submit"
             className="w-full justify-center py-3"
-            disabled={isLoading}
+            disabled={isLoading || !!success}
           >
             {isLoading ? "Đang tạo tài khoản..." : "Đăng ký"}
           </Button>

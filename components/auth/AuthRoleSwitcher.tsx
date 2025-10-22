@@ -1,6 +1,5 @@
 import React from "react";
-
-type Role = "student" | "teacher";
+import type { Role } from "../../types";
 
 interface AuthRoleSwitcherProps {
   role: Role;
@@ -18,9 +17,10 @@ const AuthRoleSwitcher: React.FC<AuthRoleSwitcherProps> = ({
   return (
     <div className="flex justify-center border-b border-white/20">
       <button
-        onClick={() => setRole("student")}
+        // FIX: Corrected role from 'student' to 'USER' to match the `Role` type ('USER' | 'ADMIN').
+        onClick={() => setRole("USER")}
         className={`px-6 py-3 text-lg font-medium transition-colors duration-300 ${
-          role === "student"
+          role === "USER"
             ? "border-b-2 border-sky-400 text-sky-300"
             : "text-gray-300 hover:text-white"
         }`}
@@ -28,9 +28,10 @@ const AuthRoleSwitcher: React.FC<AuthRoleSwitcherProps> = ({
         {studentText}
       </button>
       <button
-        onClick={() => setRole("teacher")}
+        // FIX: Corrected role from 'teacher' to 'ADMIN' to match the `Role` type ('USER' | 'ADMIN').
+        onClick={() => setRole("ADMIN")}
         className={`px-6 py-3 text-lg font-medium transition-colors duration-300 ${
-          role === "teacher"
+          role === "ADMIN"
             ? "border-b-2 border-sky-400 text-sky-300"
             : "text-gray-300 hover:text-white"
         }`}

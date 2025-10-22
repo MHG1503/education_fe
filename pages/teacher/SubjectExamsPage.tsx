@@ -1,57 +1,52 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import Card from "../../components/Card";
-import Button from "../../components/Button";
-import Input from "../../components/Input";
-import MathEditor from "../../components/MathEditor";
-import {
-  getSubjectDetail,
-  listQuestions,
-  saveQuestion,
-  deleteQuestion,
-} from "../../services/api";
+import apiService from "../../services/api";
 import type {
   Subject,
+  Exam,
   Question,
-  Option as OptionType,
+  SaveExamRequest,
+  AssignQuestionsRequest,
   SaveQuestionRequest,
 } from "../../types";
 
-declare global {
-  interface MathJaxStatic {
-    typesetPromise?: (elements?: Element[] | null) => Promise<void>;
-    typeset?: (elements?: Element[] | null) => void;
-  }
-  interface Window {
-    MathJax?: MathJaxStatic;
-  }
-}
+import ExamList from "../../components/teacher/subject-exams/ExamList";
+import QuestionList from "../../components/teacher/subject-exams/QuestionList";
+import ExamModal from "../../components/teacher/subject-exams/ExamModal";
+import ExamDetailsModal from "../../components/teacher/subject-exams/ExamDetailsModal";
+import QuestionModal from "../../components/teacher/subject-exams/QuestionModal";
+import AssignQuestionModal from "../../components/teacher/subject-exams/AssignQuestionModal";
+import ImportQuestionsModal from "../../components/teacher/subject-exams/ImportQuestionsModal";
 
 const SubjectExamsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const subjectId = Number(id);
 
   const [subject, setSubject] = useState<Subject | null>(null);
+  const [exams, setExams] = useState<Exam[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [showCreateForm, setShowCreateForm] = useState(false);
-
-  const [newQuestionText, setNewQuestionText] = useState("");
-  const [newOptions, setNewOptions] = useState<
-    Omit<OptionType, "id" | "questionId">[]
-  >([
-    { content: "", isCorrect: false },
-    { content: "", isCorrect: false },
-    { content: "", isCorrect: false },
-    { content: "", isCorrect: false },
-  ]);
-  const [correctAnswerIndex, setCorrectAnswerIndex] = useState<number | null>(
+  // Modal states
+  const [isExamModalOpen, setIsExamModalOpen] = useState(false);
+  const [editingExam, setEditingExam] = useState<Exam | null>(null);
+  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
+  const [viewingExamId, setViewingExamId] = useState<number | null>(null);
+  const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
+  const [editingQuestionId, setEditingQuestionId] = useState<number | null>(
     null
   );
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  const fetchSubjectAndQuestions = useCallback(async () => {
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<Set<number>>(
+    new Set()
+  );
+  const [searchKeyword, setSearchKeyword] = useState("");
+
+  const fetchData = useCallback(async () => {
     if (isNaN(subjectId)) {
       setError("ID môn học không hợp lệ.");
       setIsLoading(false);
@@ -59,307 +54,174 @@ const SubjectExamsPage: React.FC = () => {
     }
     try {
       setIsLoading(true);
-      const [subjectData, questionsData] = await Promise.all([
-        getSubjectDetail(subjectId),
-        listQuestions(subjectId),
+      const [subjectData, examsData, questionsData] = await Promise.all([
+        apiService.subjects.getDetail(subjectId),
+        apiService.exams.getList(1, 100), // Assuming exams are not subject-specific in list endpoint
+        apiService.questions.getList({
+          subjectId,
+          pageSize: 500,
+          keyword: searchKeyword,
+        }),
       ]);
       setSubject(subjectData);
-      setQuestions(questionsData.content);
-      setError(null);
+      setExams(
+        (examsData?.content || []).filter((e) => e.subject?.id === subjectId)
+      );
+      setQuestions(questionsData?.content || []);
     } catch (err) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("An unexpected error occurred.");
-      }
+      if (err instanceof Error) setError(err.message);
     } finally {
       setIsLoading(false);
     }
-  }, [subjectId]);
+  }, [subjectId, searchKeyword]);
 
   useEffect(() => {
-    fetchSubjectAndQuestions();
-  }, [fetchSubjectAndQuestions]);
+    fetchData();
+  }, [fetchData]);
 
-  useEffect(() => {
-    if (window.MathJax?.typesetPromise) {
-      window.MathJax.typesetPromise();
-    }
-  }, [questions]);
-
-  const handleOptionChange = (index: number, value: string) => {
-    const updatedOptions = [...newOptions];
-    updatedOptions[index].content = value;
-    setNewOptions(updatedOptions);
-  };
-
-  const handleCorrectAnswerChange = (index: number) => {
-    setCorrectAnswerIndex(index);
-    const updatedOptions = newOptions.map((opt, i) => ({
-      ...opt,
-      isCorrect: i === index,
-    }));
-    setNewOptions(updatedOptions);
-  };
-
-  const resetForm = () => {
-    setNewQuestionText("");
-    setNewOptions([
-      { content: "", isCorrect: false },
-      { content: "", isCorrect: false },
-      { content: "", isCorrect: false },
-      { content: "", isCorrect: false },
-    ]);
-    setCorrectAnswerIndex(null);
-  };
-
-  const handleCreateQuestion = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (
-      !newQuestionText ||
-      newOptions.some((o) => !o.content) ||
-      correctAnswerIndex === null
-    ) {
-      alert("Vui lòng điền đầy đủ thông tin câu hỏi và đáp án!");
-      return;
-    }
-
-    const payload: SaveQuestionRequest = {
-      content: newQuestionText,
-      subjectId: subjectId,
-      level: "EASY",
-      mark: 1,
-      options: newOptions,
-    };
-
-    // VÍ DỤ: In payload ra console để xem chuỗi LaTeX
-    // Mở Developer Tools (F12) trong trình duyệt và xem tab "Console"
-    // khi bạn nhấn nút "Lưu câu hỏi".
-    console.log("Dữ liệu thô (payload) gửi lên server:", payload);
-
+  // Exam handlers
+  const handleSaveExam = async (data: SaveExamRequest) => {
     try {
-      await saveQuestion(payload);
-      resetForm();
-      setShowCreateForm(false);
-      await fetchSubjectAndQuestions(); // Refresh data
+      await apiService.exams.save(data);
+      alert("Lưu bài thi thành công!");
+      setIsExamModalOpen(false);
+      fetchData();
     } catch (err) {
-      if (err instanceof Error) {
-        alert(`Lỗi: ${err.message}`);
-      }
+      if (err instanceof Error) alert(`Lỗi: ${err.message}`);
+      throw err;
+    }
+  };
+  const handleDeleteExam = async (examId: number) => {
+    if (window.confirm("Bạn có chắc muốn xóa bài thi này?")) {
+      await apiService.exams.delete(examId);
+      fetchData();
     }
   };
 
+  // Question handlers
+  const handleSaveQuestion = () => {
+    fetchData();
+  };
   const handleDeleteQuestion = async (questionId: number) => {
-    if (window.confirm("Bạn có chắc chắn muốn xóa câu hỏi này không?")) {
-      try {
-        await deleteQuestion(questionId);
-        await fetchSubjectAndQuestions();
-      } catch (err) {
-        if (err instanceof Error) {
-          alert(`Lỗi: ${err.message}`);
-        }
-      }
+    if (window.confirm("Bạn có chắc muốn xóa câu hỏi này?")) {
+      await apiService.questions.delete(questionId);
+      fetchData();
+    }
+  };
+  const handleToggleQuestionSelection = (questionId: number) => {
+    setSelectedQuestionIds((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(questionId)) newSet.delete(questionId);
+      else newSet.add(questionId);
+      return newSet;
+    });
+  };
+  const handleAssignSelected = async (examId: number) => {
+    const data: AssignQuestionsRequest = {
+      examId,
+      questionIds: Array.from(selectedQuestionIds),
+    };
+    try {
+      await apiService.exams.assignQuestions(data);
+      alert(`Đã gán ${selectedQuestionIds.size} câu hỏi vào bài thi!`);
+      setSelectedQuestionIds(new Set());
+      setIsAssignModalOpen(false);
+    } catch (err) {
+      if (err instanceof Error) alert(`Lỗi: ${err.message}`);
     }
   };
 
-  if (isLoading) return <div>Đang tải...</div>;
-  if (error) return <div className="text-red-500">Lỗi: {error}</div>;
-  if (!subject) return <div>Không tìm thấy môn học.</div>;
+  if (isLoading) return <p>Đang tải dữ liệu...</p>;
+  if (error) return <p className="text-red-500">Lỗi: {error}</p>;
 
   return (
     <div className="space-y-6">
-      <div className="text-sm text-slate-500">
+      <nav className="text-sm text-slate-500">
         <Link to="/teacher/exams" className="hover:underline">
           Ngân hàng đề
-        </Link>
-        <span className="mx-2">/</span>
-        <span>{subject.name}</span>
-      </div>
+        </Link>{" "}
+        &gt; <span>{subject?.subjectName}</span>
+      </nav>
+      <h2 className="text-3xl font-bold text-slate-800">
+        Quản lý môn: {subject?.subjectName}
+      </h2>
 
-      <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-        <h2 className="text-3xl font-bold text-slate-800">
-          Ngân hàng câu hỏi - {subject.name}
-        </h2>
-        <Button onClick={() => setShowCreateForm((prev) => !prev)}>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-5 w-5 mr-2"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M12 6v6m0 0v6m0-6h6m-6 0H6"
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="lg:col-span-1 space-y-6">
+          <Card>
+            <ExamList
+              exams={exams}
+              onCreateExam={() => {
+                setEditingExam(null);
+                setIsExamModalOpen(true);
+              }}
+              onViewDetails={(exam) => {
+                setViewingExamId(exam.id);
+                setIsDetailsModalOpen(true);
+              }}
+              onDeleteExam={handleDeleteExam}
             />
-          </svg>
-          {showCreateForm ? "Đóng" : "Tạo câu hỏi mới"}
-        </Button>
+          </Card>
+        </div>
+        <div className="lg:col-span-2">
+          <Card>
+            <QuestionList
+              questions={questions}
+              searchKeyword={searchKeyword}
+              onSearchChange={setSearchKeyword}
+              onOpenImportModal={() => setIsImportModalOpen(true)}
+              onOpenCreateModal={() => {
+                setEditingQuestionId(null);
+                setIsQuestionModalOpen(true);
+              }}
+              selectedQuestionIds={selectedQuestionIds}
+              onToggleQuestionSelection={handleToggleQuestionSelection}
+              onEditQuestion={(id) => {
+                setEditingQuestionId(id);
+                setIsQuestionModalOpen(true);
+              }}
+              onDeleteQuestion={handleDeleteQuestion}
+              onAssignSelected={() => setIsAssignModalOpen(true)}
+            />
+          </Card>
+        </div>
       </div>
 
-      {showCreateForm && (
-        <Card className="bg-slate-50 border border-slate-200 transition-all duration-300">
-          <form onSubmit={handleCreateQuestion}>
-            <h3 className="text-xl font-bold text-slate-800 mb-4 border-b pb-3">
-              Tạo câu hỏi mới
-            </h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-600 mb-1">
-                  Nội dung câu hỏi
-                </label>
-                <MathEditor
-                  value={newQuestionText}
-                  onChange={setNewQuestionText}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-600 mb-2">
-                  Các đáp án (Chọn để đánh dấu đáp án đúng)
-                </label>
-                <div className="space-y-3">
-                  {["A", "B", "C", "D"].map((label, index) => (
-                    <div
-                      key={index}
-                      className={`flex items-center gap-3 p-2 rounded-md transition-colors ${
-                        correctAnswerIndex === index ? "bg-green-100" : ""
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="correct-answer"
-                        checked={correctAnswerIndex === index}
-                        onChange={() => handleCorrectAnswerChange(index)}
-                        className="h-5 w-5 text-sky-600 focus:ring-sky-500 flex-shrink-0 cursor-pointer"
-                      />
-                      <span className="font-semibold text-slate-700">
-                        {label}.
-                      </span>
-                      <div className="flex-grow">
-                        <MathEditor
-                          value={newOptions[index].content}
-                          onChange={(val) => handleOptionChange(index, val)}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 mt-6 pt-4 border-t">
-              <Button
-                type="button"
-                variant="light"
-                onClick={() => {
-                  setShowCreateForm(false);
-                  resetForm();
-                }}
-              >
-                Hủy
-              </Button>
-              <Button type="submit" variant="success">
-                Lưu câu hỏi
-              </Button>
-            </div>
-          </form>
-        </Card>
+      {/* Modals */}
+      <ExamModal
+        isOpen={isExamModalOpen}
+        onClose={() => setIsExamModalOpen(false)}
+        onSave={handleSaveExam}
+        editingExam={editingExam}
+      />
+      {viewingExamId && (
+        <ExamDetailsModal
+          isOpen={isDetailsModalOpen}
+          onClose={() => setIsDetailsModalOpen(false)}
+          onUpdate={fetchData}
+          examId={viewingExamId}
+        />
       )}
-
-      <Card>
-        <div className="flex items-end gap-4">
-          <div className="flex-grow">
-            <Input
-              id="search"
-              label="Tìm kiếm câu hỏi"
-              placeholder="Nhập nội dung..."
-            />
-          </div>
-          <Button className="justify-center">Lọc</Button>
-        </div>
-      </Card>
-
-      <Card>
-        <h3 className="text-xl font-bold text-slate-800 mb-2">
-          Danh sách câu hỏi
-        </h3>
-        <p className="text-sm text-slate-500 mb-4">
-          {questions.length} câu hỏi
-        </p>
-        <div className="space-y-3">
-          {questions.length > 0 ? (
-            questions.map((q) => (
-              <div
-                key={q.id}
-                className="flex items-start justify-between p-3 border-t"
-              >
-                <div className="text-slate-800 flex-1">{q.content}</div>
-                <div className="flex items-center gap-2 ml-4 flex-shrink-0">
-                  <button className="text-slate-500 hover:text-sky-600 p-1.5 rounded-md hover:bg-slate-100">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                      />
-                    </svg>
-                  </button>
-                  <button
-                    onClick={() => handleDeleteQuestion(q.id)}
-                    className="text-slate-500 hover:text-red-600 p-1.5 rounded-md hover:bg-slate-100"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="text-center text-slate-500 py-8">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="mx-auto h-12 w-12 text-slate-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1.5}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"
-                />
-              </svg>
-              <h3 className="mt-2 text-lg font-medium text-slate-800">
-                Chưa có câu hỏi nào
-              </h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Hãy bắt đầu bằng cách nhấn nút "Tạo câu hỏi mới".
-              </p>
-            </div>
-          )}
-        </div>
-      </Card>
+      <QuestionModal
+        isOpen={isQuestionModalOpen}
+        onClose={() => setIsQuestionModalOpen(false)}
+        onSave={handleSaveQuestion}
+        editingQuestionId={editingQuestionId}
+        subjectId={subjectId}
+      />
+      <AssignQuestionModal
+        isOpen={isAssignModalOpen}
+        onClose={() => setIsAssignModalOpen(false)}
+        onAssign={handleAssignSelected}
+        exams={exams}
+        selectedQuestionCount={selectedQuestionIds.size}
+      />
+      <ImportQuestionsModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onImportSuccess={fetchData}
+        subjectId={subjectId}
+      />
     </div>
   );
 };
