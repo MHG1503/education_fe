@@ -9,11 +9,8 @@ interface QuestionListProps {
   onSearchChange: (keyword: string) => void;
   onOpenImportModal: () => void;
   onOpenCreateModal: () => void;
-  selectedQuestionIds: Set<number>;
-  onToggleQuestionSelection: (questionId: number) => void;
   onEditQuestion: (questionId: number) => void;
   onDeleteQuestion: (questionId: number) => void;
-  onAssignSelected: () => void;
 }
 
 const QuestionList: React.FC<QuestionListProps> = ({
@@ -22,11 +19,8 @@ const QuestionList: React.FC<QuestionListProps> = ({
   onSearchChange,
   onOpenImportModal,
   onOpenCreateModal,
-  selectedQuestionIds,
-  onToggleQuestionSelection,
   onEditQuestion,
   onDeleteQuestion,
-  onAssignSelected,
 }) => {
   return (
     <div>
@@ -51,32 +45,13 @@ const QuestionList: React.FC<QuestionListProps> = ({
         </div>
       </div>
 
-      {selectedQuestionIds.size > 0 && (
-        <div className="bg-sky-100 border border-sky-200 p-3 rounded-md mb-4 flex justify-between items-center sticky top-20 z-10">
-          <span className="font-medium text-sky-800">
-            Đã chọn {selectedQuestionIds.size} câu hỏi
-          </span>
-          <Button size="sm" onClick={onAssignSelected}>
-            Gán vào bài thi
-          </Button>
-        </div>
-      )}
-
       <div className="space-y-3">
         {questions.length > 0 ? (
           questions.map((q) => (
             <div
               key={q.id}
-              className={`flex items-start gap-4 p-3 border-t rounded-lg transition-colors ${
-                selectedQuestionIds.has(q.id) ? "bg-sky-50" : ""
-              }`}
+              className="flex items-start gap-4 p-3 border-t rounded-lg"
             >
-              <input
-                type="checkbox"
-                className="h-5 w-5 mt-1 text-sky-600 rounded border-gray-300 focus:ring-sky-500 cursor-pointer flex-shrink-0"
-                checked={selectedQuestionIds.has(q.id)}
-                onChange={() => onToggleQuestionSelection(q.id)}
-              />
               <div
                 className="text-slate-800 flex-1"
                 dangerouslySetInnerHTML={{ __html: q.content }}

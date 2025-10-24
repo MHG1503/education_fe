@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Button from "../../Button";
-import MathEditor from "../../MathEditor";
 import apiService from "../../../services/api";
 import type { Option, SaveQuestionRequest, QuestionType } from "../../../types";
+import Input from "../../Input";
 
 interface QuestionModalProps {
   isOpen: boolean;
@@ -21,6 +21,8 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
 }) => {
   const [content, setContent] = useState("");
   const [type, setType] = useState<QuestionType>("SINGLE_CHOICE");
+  const [level, setLevel] = useState("Dễ");
+  const [mark, setMark] = useState(1);
   const [options, setOptions] = useState<Option[]>([
     { content: "", isCorrect: true },
     { content: "", isCorrect: false },
@@ -33,6 +35,8 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
   const resetState = useCallback(() => {
     setContent("");
     setType("SINGLE_CHOICE");
+    setLevel("Dễ");
+    setMark(1);
     setOptions([
       { content: "", isCorrect: true },
       { content: "", isCorrect: false },
@@ -50,6 +54,8 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
           setContent(data.content);
           setType(data.type);
           setOptions(data.options);
+          setLevel(data.level || "Dễ");
+          setMark(data.mark || 1);
         })
         .catch((err) => alert(`Lỗi tải câu hỏi: ${err.message}`))
         .finally(() => setIsLoading(false));
@@ -91,6 +97,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!content.trim()) {
       alert("Vui lòng nhập nội dung câu hỏi.");
       return;
@@ -108,8 +115,9 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
     const dataToSave: SaveQuestionRequest = {
       id: editingQuestionId,
       content,
-      type,
       subjectId: subjectId,
+      level,
+      mark,
       options: options.map(({ id, ...rest }) => ({ ...rest, id: id || null })),
     };
 
@@ -133,16 +141,18 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-4xl relative"
+        className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col relative"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between items-center border-b pb-3 mb-4">
+        {/* Header - Fixed */}
+        <div className="flex justify-between items-center border-b px-6 py-4 flex-shrink-0">
           <h3 className="text-xl font-bold text-slate-800">
             {editingQuestionId ? "Cập nhật câu hỏi" : "Tạo câu hỏi mới"}
           </h3>
           <button
             onClick={onClose}
-            className="text-slate-500 hover:text-slate-800"
+            className="text-slate-400 hover:text-slate-600 transition-colors"
+            type="button"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -160,78 +170,143 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
             </svg>
           </button>
         </div>
+
         {isLoading ? (
-          <p>Đang tải câu hỏi...</p>
+          <div className="p-6 text-center text-slate-600">
+            Đang tải câu hỏi...
+          </div>
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="space-y-4 max-h-[80vh] overflow-y-auto pr-2"
+            className="flex flex-col flex-1 overflow-hidden"
           >
-            <div>
-              <label className="block text-sm font-medium text-slate-600 mb-1">
-                Nội dung câu hỏi
-              </label>
-              <MathEditor value={content} onChange={setContent} />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-600 mb-1">
-                Loại câu hỏi
-              </label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as QuestionType)}
-                className="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-sky-500 focus:border-sky-500 sm:text-sm rounded-md"
-              >
-                <option value="SINGLE_CHOICE">Một đáp án</option>
-                <option value="MULTIPLE_CHOICE">Nhiều đáp án</option>
-              </select>
-            </div>
-            <div className="space-y-3">
-              <label className="block text-sm font-medium text-slate-600">
-                Các đáp án
-              </label>
-              {options.map((opt, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <input
-                    type={type === "SINGLE_CHOICE" ? "radio" : "checkbox"}
-                    name="correctOption"
-                    checked={opt.isCorrect}
-                    onChange={() => handleCorrectChange(index)}
-                    className="h-5 w-5 text-sky-600"
-                  />
-                  <div className="flex-grow">
-                    <MathEditor
-                      value={opt.content}
-                      onChange={(val) => handleOptionChange(index, val)}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeOption(index)}
-                    className="text-red-500 hover:text-red-700 p-1.5 rounded-full hover:bg-red-50"
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+              {/* Question Content */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">
+                  Nội dung câu hỏi
+                </label>
+                <textarea
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder="Nhập nội dung câu hỏi..."
+                  className="block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-sm bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 min-h-[100px]"
+                />
+              </div>
+
+              {/* Type, Level, Mark Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label
+                    htmlFor="questionType"
+                    className="block text-sm font-medium text-slate-700 mb-2"
                   >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                      />
-                    </svg>
-                  </button>
+                    Loại câu hỏi
+                  </label>
+                  <select
+                    id="questionType"
+                    value={type}
+                    onChange={(e) => setType(e.target.value as QuestionType)}
+                    className="block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-sm bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
+                  >
+                    <option value="SINGLE_CHOICE">Một đáp án</option>
+                    <option value="MULTIPLE_CHOICE">Nhiều đáp án</option>
+                  </select>
                 </div>
-              ))}
+
+                <div>
+                  <label
+                    htmlFor="questionLevel"
+                    className="block text-sm font-medium text-slate-700 mb-2"
+                  >
+                    Độ khó
+                  </label>
+                  <select
+                    id="questionLevel"
+                    value={level}
+                    onChange={(e) => setLevel(e.target.value)}
+                    className="block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-sm bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
+                  >
+                    <option value="Dễ">Dễ</option>
+                    <option value="Trung bình">Trung bình</option>
+                    <option value="Khó">Khó</option>
+                  </select>
+                </div>
+
+                <Input
+                  id="questionMark"
+                  label="Điểm số"
+                  type="number"
+                  value={mark}
+                  onChange={(e) => setMark(Number(e.target.value))}
+                  min={0}
+                  step={0.5}
+                />
+              </div>
+
+              {/* Options */}
+              <div className="space-y-3">
+                <label className="block text-sm font-medium text-slate-700">
+                  Các đáp án
+                </label>
+                {options.map((opt, index) => (
+                  <div key={index} className="flex items-start gap-3 group">
+                    <input
+                      type={type === "SINGLE_CHOICE" ? "radio" : "checkbox"}
+                      name="correctOption"
+                      checked={opt.isCorrect}
+                      onChange={() => handleCorrectChange(index)}
+                      className="h-5 w-5 mt-2.5 text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer flex-shrink-0"
+                    />
+                    <div className="flex-1">
+                      <textarea
+                        value={opt.content}
+                        onChange={(e) =>
+                          handleOptionChange(index, e.target.value)
+                        }
+                        placeholder={`Đáp án ${index + 1}...`}
+                        className="block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-sm bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 min-h-[44px]"
+                      />
+                    </div>
+                    <div className="flex items-center mt-1.5 space-x-1">
+                      <button
+                        type="button"
+                        onClick={() => removeOption(index)}
+                        className="text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-all duration-200 opacity-0 group-hover:opacity-100"
+                        title="Xóa đáp án"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="h-5 w-5"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                          />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="light"
+                  size="sm"
+                  onClick={addOption}
+                >
+                  + Thêm đáp án
+                </Button>
+              </div>
             </div>
-            <Button type="button" variant="light" size="sm" onClick={addOption}>
-              Thêm đáp án
-            </Button>
-            <div className="flex justify-end gap-2 pt-4 border-t">
+
+            {/* Footer - Fixed */}
+            <div className="flex justify-end gap-3 px-6 py-4 border-t bg-slate-50 flex-shrink-0">
               <Button
                 type="button"
                 variant="light"
@@ -240,7 +315,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
               >
                 Hủy
               </Button>
-              <Button type="submit" disabled={isSaving}>
+              <Button type="submit" variant="primary" disabled={isSaving}>
                 {isSaving ? "Đang lưu..." : "Lưu câu hỏi"}
               </Button>
             </div>

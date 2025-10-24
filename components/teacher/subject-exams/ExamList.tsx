@@ -5,14 +5,14 @@ import type { Exam } from "../../../types";
 interface ExamListProps {
   exams: Exam[];
   onCreateExam: () => void;
-  onViewDetails: (exam: Exam) => void;
+  onEditExam: (exam: Exam) => void;
   onDeleteExam: (examId: number) => void;
 }
 
 const ExamList: React.FC<ExamListProps> = ({
   exams,
   onCreateExam,
-  onViewDetails,
+  onEditExam,
   onDeleteExam,
 }) => {
   return (
@@ -30,17 +30,18 @@ const ExamList: React.FC<ExamListProps> = ({
             >
               <div>
                 <p className="font-semibold text-slate-700">{exam.title}</p>
+                {/* FIX: Corrected property 'duration' to 'durationMinutes' to match the Exam type definition. */}
                 <p className="text-sm text-slate-500">
-                  {exam.description} - {exam.duration} phút
+                  {exam.description} - {exam.durationMinutes} phút
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <Button
                   variant="light"
                   size="sm"
-                  onClick={() => onViewDetails(exam)}
+                  onClick={() => onEditExam(exam)}
                 >
-                  Chi tiết
+                  Sửa
                 </Button>
                 <Button
                   variant="danger"

@@ -1,5 +1,21 @@
-import React, { useRef, useEffect } from "react";
+import React, {
+  useRef,
+  useEffect,
+  forwardRef,
+  useImperativeHandle,
+} from "react";
 import type { MathfieldElement } from "mathlive";
+
+// Augment the 'mathlive' module to add missing/incorrectly typed properties
+// This is the correct, type-safe way to fix issues from third-party library definitions.
+declare module "mathlive" {
+  interface MathfieldElement {
+    // FIX: Removed 'setOptions' from augmentation to resolve "Duplicate identifier" error.
+    // The property is already defined in the base type, but as private.
+    // Add the missing executeCommand method
+    executeCommand(command: string | [string, ...unknown[]]): boolean;
+  }
+}
 
 interface MathEditorProps {
   value: string;
@@ -8,56 +24,81 @@ interface MathEditorProps {
   className?: string;
 }
 
-const MathEditor: React.FC<MathEditorProps> = ({
-  value,
-  onChange,
-  placeholder,
-  className = "",
-}) => {
-  const mf = useRef<MathfieldElement>(null);
+export interface MathEditorRef {
+  toggleKeyboard: () => void;
+}
 
-  useEffect(() => {
-    if (mf.current) {
-      const el = mf.current as unknown as {
-        virtualKeyboardMode?: "on" | "off" | "onfocus" | string;
-        smartFence?: boolean;
-        smartMode?: boolean;
-      };
-      el.virtualKeyboardMode = "onfocus";
-      el.smartFence = true;
-      el.smartMode = true;
-    }
-  }, []);
+const MathEditor = forwardRef<MathEditorRef, MathEditorProps>(
+  ({ value, onChange, placeholder, className = "" }, ref) => {
+    const mf = useRef<MathfieldElement>(null);
 
-  useEffect(() => {
-    const currentMf = mf.current;
-    if (currentMf) {
-      const handleInput = (evt: Event) => {
-        const target = evt.target as MathfieldElement;
-        onChange(target.value);
-      };
-      currentMf.addEventListener("input", handleInput);
+    useImperativeHandle(ref, () => ({
+      toggleKeyboard: () => {
+        const kbd = window.mathVirtualKeyboard;
+        const mathField = mf.current;
 
-      return () => {
-        currentMf.removeEventListener("input", handleInput);
-      };
-    }
-  }, [onChange]);
+        if (!mathField) {
+          console.error("MathEditor: ref is not available.");
+          return;
+        }
 
-  useEffect(() => {
-    if (mf.current && mf.current.value !== value) {
-      mf.current.value = value;
-    }
-  }, [value]);
+        // Always focus the associated mathfield first.
+        mathField.focus();
 
-  return React.createElement(
-    "math-field",
-    {
-      ref: mf,
-      className: `w-full p-2 border border-slate-300 rounded-md focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500 text-slate-900 bg-white ${className}`,
-    },
-    placeholder
-  );
-};
+        if (kbd && typeof kbd.executeCommand === "function") {
+          // Preferred method using the global singleton
+          kbd.executeCommand("toggleVirtualKeyboard");
+        } else if (mathField.executeCommand) {
+          // Fallback to the element instance method, now type-safe thanks to augmentation.
+          mathField.executeCommand("toggleVirtualKeyboard");
+        } else {
+          console.error("MathLive keyboard control is not available.");
+        }
+      },
+    }));
+
+    // Initialize mathfield config and add event listener
+    useEffect(() => {
+      const currentMf = mf.current;
+      if (currentMf) {
+        // FIX: The 'setOptions' method is incorrectly typed as private.
+        // Using bracket notation `['setOptions']` allows accessing the method
+        // without a compiler error, which is a common workaround for incorrect
+        // third-party library typings.
+        currentMf["setOptions"]({
+          virtualKeyboardMode: "onfocus",
+          smartFence: true,
+          smartMode: true,
+        });
+
+        const handleInput = (evt: Event) => {
+          const target = evt.target as MathfieldElement;
+          onChange(target.value);
+        };
+        currentMf.addEventListener("input", handleInput);
+
+        return () => {
+          currentMf.removeEventListener("input", handleInput);
+        };
+      }
+    }, [onChange]); // Dependency on onChange is enough here
+
+    // Sync external value changes to the mathfield element
+    useEffect(() => {
+      if (mf.current && mf.current.value !== value) {
+        mf.current.value = value;
+      }
+    }, [value]);
+
+    return React.createElement(
+      "math-field",
+      {
+        ref: mf,
+        className: `w-full p-2 border border-slate-300 rounded-md focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500 text-slate-900 bg-white ${className}`,
+      },
+      placeholder
+    );
+  }
+);
 
 export default MathEditor;

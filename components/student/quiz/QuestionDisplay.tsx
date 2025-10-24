@@ -17,9 +17,10 @@ const QuestionDisplay: React.FC<QuestionDisplayProps> = ({
 
   return (
     <div className="mb-6">
-      <h3 className="text-xl font-semibold text-slate-900 mb-4">
-        {question.content}
-      </h3>
+      <h3
+        className="text-xl font-semibold text-slate-900 mb-4"
+        dangerouslySetInnerHTML={{ __html: question.content }}
+      />
       <div className="space-y-3">
         {question.options.map((option: OptionType, index) => (
           <label
@@ -40,7 +41,10 @@ const QuestionDisplay: React.FC<QuestionDisplayProps> = ({
                 isMultipleChoice ? "rounded-sm" : ""
               }`}
             />
-            <span className="ml-4 text-slate-700">{option.content}</span>
+            <span
+              className="ml-4 text-slate-700"
+              dangerouslySetInnerHTML={{ __html: option.content }}
+            />
           </label>
         ))}
       </div>

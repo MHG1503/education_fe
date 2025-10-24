@@ -17,7 +17,29 @@ import type {
   SaveExamRequest,
   AssignQuestionsRequest,
   RemoveQuestionsRequest,
+  Grade,
+  SaveGradeRequest,
+  AssignSubjectToGradeRequest,
+  Option,
+  SaveOptionRequest,
+  UserProfile,
 } from "../types";
+
+// Helper function to enrich question data with a 'type' property
+// This ensures frontend components work correctly even if the API response omits the 'type' field.
+const _enrichQuestion = (
+  q: Omit<Question, "type"> & { type?: Question["type"] }
+): Question => {
+  // If type is already present, respect it. Otherwise, calculate it.
+  if (q.type) {
+    return q as Question;
+  }
+  const correctOptionsCount = q.options.filter((opt) => opt.isCorrect).length;
+  return {
+    ...q,
+    type: correctOptionsCount > 1 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE",
+  };
+};
 
 const api = {
   // Auth
@@ -38,6 +60,23 @@ const api = {
     },
 
     logout: () => localStorage.removeItem("token"),
+  },
+
+  // User Profile
+  user: {
+    getProfile: async (): Promise<UserProfile> => {
+      const res = await axiosClient.get("/user/profile");
+      return res.data;
+    },
+    getMyExamResults: async (
+      pageNum = 1,
+      pageSize = 10
+    ): Promise<PagedResponse<ExamResult>> => {
+      const res = await axiosClient.get(
+        `/user/my_exam_results?pageNum=${pageNum}&pageSize=${pageSize}`
+      );
+      return res.data;
+    },
   },
 
   // Exam Results
@@ -86,6 +125,22 @@ const api = {
 
     getDetail: async (id: number): Promise<Exam> => {
       const res = await axiosClient.get(`/exams/detail?id=${id}`);
+      // Also enrich questions within the exam detail
+      if (res.data && res.data.questions) {
+        res.data.questions = res.data.questions.map(_enrichQuestion);
+      }
+      return res.data;
+    },
+
+    // FIX: Added the missing getListBySubject method to fetch exams for a specific subject.
+    getListBySubject: async (
+      subjectId: number,
+      pageNum = 1,
+      pageSize = 100
+    ): Promise<PagedResponse<Exam>> => {
+      const res = await axiosClient.get(
+        `/exams/list_by_subject?subjectId=${subjectId}&pageNum=${pageNum}&pageSize=${pageSize}`
+      );
       return res.data;
     },
 
@@ -140,17 +195,23 @@ const api = {
       data: ListQuestionsRequest
     ): Promise<PagedResponse<Question>> => {
       const res = await axiosClient.post("/questions/list", data);
+      // Enrich questions with type for UI consistency
+      if (res.data && res.data.content) {
+        res.data.content = res.data.content.map(_enrichQuestion);
+      }
       return res.data;
     },
 
     getDetail: async (id: number): Promise<Question> => {
       const res = await axiosClient.get(`/questions/detail?id=${id}`);
-      return res.data;
+      // Enrich the single question with type
+      return _enrichQuestion(res.data);
     },
 
     save: async (data: SaveQuestionRequest): Promise<Question> => {
       const res = await axiosClient.post("/questions/save", data);
-      return res.data;
+      // Enrich the saved question with type
+      return _enrichQuestion(res.data);
     },
 
     delete: async (id: number): Promise<void> => {
@@ -163,14 +224,55 @@ const api = {
       });
     },
   },
+
+  // Grades (Teachers)
+  grades: {
+    getList: async (
+      pageNum = 1,
+      pageSize = 10
+    ): Promise<PagedResponse<Grade>> => {
+      const res = await axiosClient.get(
+        `/grades/list?pageNum=${pageNum}&pageSize=${pageSize}`
+      );
+      return res.data;
+    },
+    getDetail: async (id: number): Promise<Grade> => {
+      const res = await axiosClient.get(`/grades/detail?id=${id}`);
+      return res.data;
+    },
+    save: async (data: SaveGradeRequest): Promise<Grade> => {
+      const res = await axiosClient.post("/grades/save", data);
+      return res.data;
+    },
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/grades/remove?id=${id}`);
+    },
+    assignSubject: async (data: AssignSubjectToGradeRequest): Promise<void> => {
+      await axiosClient.post("/grades/assign-subject", data);
+    },
+  },
+
+  // Options (Teachers)
+  options: {
+    save: async (data: SaveOptionRequest): Promise<Option> => {
+      const res = await axiosClient.post("/options/save", data);
+      return res.data;
+    },
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/options/remove?id=${id}`);
+    },
+  },
 };
 
 const apiService = {
   auth: api.auth,
+  user: api.user,
   exams: api.exams,
   exam_results: api.exam_results,
   subjects: api.subjects,
   questions: api.questions,
+  grades: api.grades,
+  options: api.options,
 };
 
 export default apiService;

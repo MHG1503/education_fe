@@ -18,7 +18,7 @@ const HistoryPage: React.FC = () => {
     const fetchHistory = async (page: number) => {
       try {
         setIsLoading(true);
-        const data = await apiService.exam_results.getListByUser(page, 10); // 10 items per page
+        const data = await apiService.user.getMyExamResults(page, 10); // 10 items per page
         setResultsPage(data);
         setError(null);
       } catch (err) {
@@ -112,7 +112,7 @@ const HistoryPage: React.FC = () => {
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
-                  {formatDate(result.endTime)}
+                  {formatDate(result.finishedAt)}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                   <Button

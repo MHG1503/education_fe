@@ -4,54 +4,75 @@ import SecurityForm from "../../components/profile/SecurityForm";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import Button from "../../components/Button";
-
-// Nếu chưa có types, ta định nghĩa tạm tại đây (để không lỗi TypeScript)
-interface User {
-  username: string;
-  email?: string;
-  school?: string;
-  className?: string;
-}
+import type { UserProfile } from "../../types";
+import apiService from "../../services/api";
 
 const StudentProfilePage: React.FC = () => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
-    } else {
-      // dữ liệu tạm (mock)
-      setUser({
-        username: "student01",
-        email: "student01@email.com",
-        school: "THPT Nguyễn Huệ",
-        className: "12A1",
-      });
-    }
+    const fetchProfile = async () => {
+      try {
+        setIsLoading(true);
+        const profileData = await apiService.user.getProfile();
+        setUser(profileData);
+        setError(null);
+      } catch (err) {
+        if (err instanceof Error) {
+          setError(err.message);
+        } else {
+          setError("Lỗi không xác định khi tải hồ sơ.");
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchProfile();
   }, []);
 
   const handleSubmitInfo = (e: React.FormEvent) => {
     e.preventDefault();
-    alert("Thông tin đã được cập nhật!");
+    alert("Chức năng cập nhật thông tin đang được phát triển!");
   };
+
+  if (isLoading) {
+    return (
+      <Card>
+        <p>Đang tải thông tin hồ sơ...</p>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <p className="text-red-500">Lỗi: {error}</p>
+      </Card>
+    );
+  }
+
+  if (!user) {
+    return (
+      <Card>
+        <p>Không thể tải thông tin người dùng.</p>
+      </Card>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      {/* Cột trái - Thông tin cơ bản */}
       <div className="lg:col-span-1">
         <ProfileCard
-          name={user?.username || "Student"}
-          email={user?.email || "student@email.com"}
-          avatarUrl={`https://i.pravatar.cc/150?u=${
-            user?.username || "student"
-          }`}
+          name={user.fullname || user.username}
+          email={user.email}
+          avatarUrl={
+            user.image || `https://i.pravatar.cc/150?u=${user.username}`
+          }
         />
       </div>
-
-      {/* Cột phải - Form cập nhật */}
       <div className="lg:col-span-2 space-y-6">
-        {/* Form thông tin cá nhân */}
         <Card>
           <h3 className="text-xl font-bold text-slate-800 border-b pb-3 mb-4">
             Thông tin cá nhân
@@ -59,31 +80,36 @@ const StudentProfilePage: React.FC = () => {
           <form onSubmit={handleSubmitInfo} className="space-y-4">
             <Input
               type="text"
+              id="fullname"
+              label="Họ và tên"
+              value={user.fullname || ""}
+              readOnly
+              placeholder="Chưa cập nhật"
+            />
+            <Input
+              type="text"
               id="username"
               label="Tên đăng nhập"
-              value={user?.username || ""}
+              value={user.username}
               disabled
             />
             <Input
               type="email"
               id="email"
               label="Email"
-              value={user?.email || ""}
+              value={user.email}
               disabled
-              readOnly
             />
             <Input
               type="text"
               id="school"
               label="Trường học"
-              value={user?.school || ""}
               placeholder="Chưa cập nhật"
             />
             <Input
               type="text"
               id="class"
               label="Lớp"
-              value={user?.className || ""}
               placeholder="Chưa cập nhật"
             />
             <div className="text-right">
@@ -93,8 +119,6 @@ const StudentProfilePage: React.FC = () => {
             </div>
           </form>
         </Card>
-
-        {/* Form bảo mật */}
         <Card>
           <h3 className="text-xl font-bold text-slate-800 border-b pb-3 mb-4">
             Bảo mật

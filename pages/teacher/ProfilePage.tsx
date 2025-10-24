@@ -4,54 +4,89 @@ import SecurityForm from "../../components/profile/SecurityForm";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import Button from "../../components/Button";
-
-// Tạo type tạm cho User
-interface User {
-  username: string;
-  email: string;
-  specialization: string;
-  school: string;
-}
+import type { UserProfile } from "../../types";
+import apiService from "../../services/api";
 
 const TeacherProfilePage: React.FC = () => {
-  const [user, setUser] = useState<User>({
-    username: "teacher123",
-    email: "teacher123@email.com",
-    specialization: "Toán học",
-    school: "Trường THPT Chuyên Hà Nội - Amsterdam",
-  });
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Nếu sau này có localStorage thì vẫn lấy được
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
+    const fetchProfile = async () => {
+      try {
+        setIsLoading(true);
+        const profileData = await apiService.user.getProfile();
+        setUser(profileData);
+        setError(null);
+      } catch (err) {
+        if (err instanceof Error) {
+          setError(err.message);
+        } else {
+          setError("Lỗi không xác định khi tải hồ sơ.");
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchProfile();
   }, []);
 
   const handleSubmitInfo = (e: React.FormEvent) => {
     e.preventDefault();
-    alert("Thông tin đã được cập nhật!");
+    alert("Chức năng cập nhật thông tin đang được phát triển!");
   };
+
+  if (isLoading) {
+    return (
+      <Card>
+        <p>Đang tải thông tin hồ sơ...</p>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <p className="text-red-500">Lỗi: {error}</p>
+      </Card>
+    );
+  }
+
+  if (!user) {
+    return (
+      <Card>
+        <p>Không thể tải thông tin người dùng.</p>
+      </Card>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      {/* Cột trái - Thông tin profile */}
       <div className="lg:col-span-1">
         <ProfileCard
-          name={user.username}
+          name={user.fullname || user.username}
           email={user.email}
-          avatarUrl={`https://i.pravatar.cc/150?u=teacher-${user.username}`}
+          avatarUrl={
+            user.image || `https://i.pravatar.cc/150?u=teacher-${user.username}`
+          }
         />
       </div>
 
-      {/* Cột phải - Form cập nhật */}
       <div className="lg:col-span-2 space-y-6">
         <Card>
           <h3 className="text-xl font-bold text-slate-800 border-b pb-3 mb-4">
             Thông tin cá nhân
           </h3>
           <form onSubmit={handleSubmitInfo} className="space-y-4">
+            <Input
+              type="text"
+              id="fullname"
+              label="Họ và tên"
+              value={user.fullname || ""}
+              readOnly
+              placeholder="Chưa cập nhật"
+            />
             <Input
               type="text"
               id="username"
@@ -65,23 +100,18 @@ const TeacherProfilePage: React.FC = () => {
               label="Email"
               value={user.email}
               disabled
-              readOnly
             />
             <Input
               type="text"
               id="specialization"
               label="Chuyên môn"
-              value={user.specialization}
-              onChange={(e) =>
-                setUser({ ...user, specialization: e.target.value })
-              }
+              placeholder="Chưa cập nhật"
             />
             <Input
               type="text"
               id="school"
               label="Trường công tác"
-              value={user.school}
-              onChange={(e) => setUser({ ...user, school: e.target.value })}
+              placeholder="Chưa cập nhật"
             />
             <div className="text-right">
               <Button type="submit" size="sm">
@@ -90,7 +120,6 @@ const TeacherProfilePage: React.FC = () => {
             </div>
           </form>
         </Card>
-
         <Card>
           <h3 className="text-xl font-bold text-slate-800 border-b pb-3 mb-4">
             Bảo mật

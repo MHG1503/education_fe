@@ -2,21 +2,12 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import Card from "../../components/Card";
 import apiService from "../../services/api";
-import type {
-  Subject,
-  Exam,
-  Question,
-  SaveExamRequest,
-  AssignQuestionsRequest,
-  SaveQuestionRequest,
-} from "../../types";
+import type { Subject, Exam, Question, SaveExamRequest } from "../../types";
 
 import ExamList from "../../components/teacher/subject-exams/ExamList";
 import QuestionList from "../../components/teacher/subject-exams/QuestionList";
 import ExamModal from "../../components/teacher/subject-exams/ExamModal";
-import ExamDetailsModal from "../../components/teacher/subject-exams/ExamDetailsModal";
 import QuestionModal from "../../components/teacher/subject-exams/QuestionModal";
-import AssignQuestionModal from "../../components/teacher/subject-exams/AssignQuestionModal";
 import ImportQuestionsModal from "../../components/teacher/subject-exams/ImportQuestionsModal";
 
 const SubjectExamsPage: React.FC = () => {
@@ -32,18 +23,12 @@ const SubjectExamsPage: React.FC = () => {
   // Modal states
   const [isExamModalOpen, setIsExamModalOpen] = useState(false);
   const [editingExam, setEditingExam] = useState<Exam | null>(null);
-  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
-  const [viewingExamId, setViewingExamId] = useState<number | null>(null);
   const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
   const [editingQuestionId, setEditingQuestionId] = useState<number | null>(
     null
   );
-  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  const [selectedQuestionIds, setSelectedQuestionIds] = useState<Set<number>>(
-    new Set()
-  );
   const [searchKeyword, setSearchKeyword] = useState("");
 
   const fetchData = useCallback(async () => {
@@ -56,7 +41,7 @@ const SubjectExamsPage: React.FC = () => {
       setIsLoading(true);
       const [subjectData, examsData, questionsData] = await Promise.all([
         apiService.subjects.getDetail(subjectId),
-        apiService.exams.getList(1, 100), // Assuming exams are not subject-specific in list endpoint
+        apiService.exams.getListBySubject(subjectId, 1, 100),
         apiService.questions.getList({
           subjectId,
           pageSize: 500,
@@ -64,9 +49,7 @@ const SubjectExamsPage: React.FC = () => {
         }),
       ]);
       setSubject(subjectData);
-      setExams(
-        (examsData?.content || []).filter((e) => e.subject?.id === subjectId)
-      );
+      setExams(examsData?.content || []);
       setQuestions(questionsData?.content || []);
     } catch (err) {
       if (err instanceof Error) setError(err.message);
@@ -98,6 +81,18 @@ const SubjectExamsPage: React.FC = () => {
     }
   };
 
+  const handleEditExam = async (exam: Exam) => {
+    try {
+      // Fetch full details to ensure we have the latest question list
+      const detailedExam = await apiService.exams.getDetail(exam.id);
+      setEditingExam(detailedExam);
+      setIsExamModalOpen(true);
+    } catch (err) {
+      if (err instanceof Error)
+        alert(`Lỗi khi tải chi tiết bài thi: ${err.message}`);
+    }
+  };
+
   // Question handlers
   const handleSaveQuestion = () => {
     fetchData();
@@ -106,28 +101,6 @@ const SubjectExamsPage: React.FC = () => {
     if (window.confirm("Bạn có chắc muốn xóa câu hỏi này?")) {
       await apiService.questions.delete(questionId);
       fetchData();
-    }
-  };
-  const handleToggleQuestionSelection = (questionId: number) => {
-    setSelectedQuestionIds((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(questionId)) newSet.delete(questionId);
-      else newSet.add(questionId);
-      return newSet;
-    });
-  };
-  const handleAssignSelected = async (examId: number) => {
-    const data: AssignQuestionsRequest = {
-      examId,
-      questionIds: Array.from(selectedQuestionIds),
-    };
-    try {
-      await apiService.exams.assignQuestions(data);
-      alert(`Đã gán ${selectedQuestionIds.size} câu hỏi vào bài thi!`);
-      setSelectedQuestionIds(new Set());
-      setIsAssignModalOpen(false);
-    } catch (err) {
-      if (err instanceof Error) alert(`Lỗi: ${err.message}`);
     }
   };
 
@@ -155,10 +128,7 @@ const SubjectExamsPage: React.FC = () => {
                 setEditingExam(null);
                 setIsExamModalOpen(true);
               }}
-              onViewDetails={(exam) => {
-                setViewingExamId(exam.id);
-                setIsDetailsModalOpen(true);
-              }}
+              onEditExam={handleEditExam}
               onDeleteExam={handleDeleteExam}
             />
           </Card>
@@ -174,14 +144,11 @@ const SubjectExamsPage: React.FC = () => {
                 setEditingQuestionId(null);
                 setIsQuestionModalOpen(true);
               }}
-              selectedQuestionIds={selectedQuestionIds}
-              onToggleQuestionSelection={handleToggleQuestionSelection}
               onEditQuestion={(id) => {
                 setEditingQuestionId(id);
                 setIsQuestionModalOpen(true);
               }}
               onDeleteQuestion={handleDeleteQuestion}
-              onAssignSelected={() => setIsAssignModalOpen(true)}
             />
           </Card>
         </div>
@@ -193,28 +160,15 @@ const SubjectExamsPage: React.FC = () => {
         onClose={() => setIsExamModalOpen(false)}
         onSave={handleSaveExam}
         editingExam={editingExam}
+        subjectId={subjectId}
+        availableQuestions={questions}
       />
-      {viewingExamId && (
-        <ExamDetailsModal
-          isOpen={isDetailsModalOpen}
-          onClose={() => setIsDetailsModalOpen(false)}
-          onUpdate={fetchData}
-          examId={viewingExamId}
-        />
-      )}
       <QuestionModal
         isOpen={isQuestionModalOpen}
         onClose={() => setIsQuestionModalOpen(false)}
         onSave={handleSaveQuestion}
         editingQuestionId={editingQuestionId}
         subjectId={subjectId}
-      />
-      <AssignQuestionModal
-        isOpen={isAssignModalOpen}
-        onClose={() => setIsAssignModalOpen(false)}
-        onAssign={handleAssignSelected}
-        exams={exams}
-        selectedQuestionCount={selectedQuestionIds.size}
       />
       <ImportQuestionsModal
         isOpen={isImportModalOpen}

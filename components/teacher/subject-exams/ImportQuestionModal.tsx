@@ -16,6 +16,7 @@ const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
   subjectId,
 }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [action, setAction] = useState("CREATE"); // Default action
   const [isUploading, setIsUploading] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,6 +35,7 @@ const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
     const formData = new FormData();
     formData.append("file", selectedFile);
     formData.append("subject", String(subjectId)); // API expects 'subject' not 'subjectId'
+    formData.append("action", action);
 
     try {
       await apiService.questions.importFile(formData);
@@ -90,6 +92,25 @@ const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
             Chọn file Excel (.xlsx) chứa câu hỏi để tải lên. File cần tuân thủ
             đúng định dạng mẫu.
           </p>
+
+          <div>
+            <label
+              htmlFor="importAction"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Hành động
+            </label>
+            <select
+              id="importAction"
+              value={action}
+              onChange={(e) => setAction(e.target.value)}
+              className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-sky-500 focus:border-sky-500 sm:text-sm rounded-md"
+            >
+              <option value="CREATE">Tạo mới câu hỏi</option>
+              <option value="UPDATE">Cập nhật câu hỏi đã có</option>
+            </select>
+          </div>
+
           <input
             type="file"
             id="fileImport"
@@ -97,6 +118,7 @@ const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
             onChange={handleFileChange}
             className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100"
           />
+
           <div className="flex justify-end gap-2 pt-4 border-t">
             <Button
               type="button"

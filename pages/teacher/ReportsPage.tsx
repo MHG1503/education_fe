@@ -128,8 +128,9 @@ const ReportsPage: React.FC = () => {
                     {result.score} / 10
                   </span>
                 </td>
+                {/* FIX: Corrected property 'endTime' to 'finishedAt' to match the ExamResult type definition. */}
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
-                  {formatDate(result.endTime)}
+                  {formatDate(result.finishedAt)}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
                   <Button

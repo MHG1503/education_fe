@@ -38,6 +38,17 @@ export interface User {
   role: Role;
 }
 
+export interface UserProfile {
+  id: number;
+  username: string;
+  email: string;
+  fullname: string | null;
+  image: string | null;
+  role: {
+    name: string; // e.g., 'ADMIN', 'USER'
+  };
+}
+
 export interface LoginRequest {
   username?: string;
   password?: string;
@@ -63,12 +74,32 @@ export interface RegisterResponse {
 export interface Subject {
   id: number;
   subjectName: string;
-  subjectCode?: string;
+  imageUrl?: string;
 }
 
 export interface SaveSubjectRequest {
   id?: number | null;
   subjectName: string;
+  imageUrl?: string;
+}
+
+// Grade
+export interface Grade {
+  id: number;
+  subjectName: string; // This is grade name, e.g., "Khối 6"
+  imageUrl?: string;
+  subjects?: Subject[];
+}
+
+export interface SaveGradeRequest {
+  id?: number | null;
+  subjectName: string;
+  imageUrl?: string;
+}
+
+export interface AssignSubjectToGradeRequest {
+  gradeId: number;
+  subjectId: number;
 }
 
 // Question & Option
@@ -81,20 +112,30 @@ export interface Option {
   explanation?: string;
 }
 
+export interface SaveOptionRequest {
+  id?: number | null;
+  questionId: number;
+  content: string;
+  isCorrect: boolean;
+}
+
 export interface Question {
   id: number;
   content: string;
   type: QuestionType;
   subject: Subject;
   options: Option[];
+  level?: string;
+  mark?: number;
 }
 
 export interface SaveQuestionRequest {
   id?: number | null;
   content: string;
-  type: QuestionType;
   subjectId: number;
   options: Option[];
+  level?: string;
+  mark?: number;
 }
 
 export interface ListQuestionsRequest {
@@ -102,6 +143,9 @@ export interface ListQuestionsRequest {
   pageSize?: number;
   subjectId: number;
   keyword?: string;
+  type?: QuestionType;
+  level?: string;
+  mark?: number;
 }
 
 // Exam
@@ -109,16 +153,27 @@ export interface Exam {
   id: number;
   title: string;
   description: string;
-  duration: number; // in minutes
+  durationMinutes: number; // Renamed from 'duration'
   subject: Subject;
   questions: Question[];
+  time?: string;
+  totalMarks?: number;
+  isPublished?: boolean;
+  publishedYear?: number;
+  grade?: Grade;
 }
 
 export interface SaveExamRequest {
   id?: number | null;
   title: string;
   description: string;
-  duration: number;
+  durationMinutes: number;
+  subjectId: number;
+  questionIds: number[];
+  time?: string;
+  totalMarks?: number;
+  isPublished?: boolean;
+  gradeId?: number;
 }
 
 export interface AssignQuestionsRequest {
@@ -132,14 +187,16 @@ export interface RemoveQuestionsRequest {
 }
 
 // Exam Result & Submission
-export interface UserAnswer {
+export interface UserAnswerRequest {
   questionId: number;
-  selectedOptionIds: number[];
+  selectedOptionId: number | null;
 }
 
 export interface SubmitExamRequest {
   examId: number;
-  answers: UserAnswer[];
+  answerRequests: UserAnswerRequest[];
+  startedAt: string;
+  finishedAt: string;
 }
 
 export interface ExamResult {
@@ -147,8 +204,8 @@ export interface ExamResult {
   user: User;
   exam: Exam;
   score: number;
-  startTime: string;
-  endTime: string;
+  startedAt: string;
+  finishedAt: string;
 }
 
 export interface AnswerDetail {
@@ -162,7 +219,7 @@ export interface ExamResultDetail {
   user: User;
   exam: Exam;
   score: number;
-  startTime: string;
-  endTime: string;
+  startedAt: string;
+  finishedAt: string;
   answers: AnswerDetail[];
 }

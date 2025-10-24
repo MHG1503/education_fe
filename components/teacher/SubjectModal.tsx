@@ -17,14 +17,17 @@ const SubjectModal: React.FC<SubjectModalProps> = ({
   editingSubject,
 }) => {
   // Internal state uses simple names for easier form handling
-  const [formData, setFormData] = useState({ name: "" });
+  const [formData, setFormData] = useState({ name: "", imageUrl: "" });
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (editingSubject) {
-      setFormData({ name: editingSubject.subjectName });
+      setFormData({
+        name: editingSubject.subjectName,
+        imageUrl: editingSubject.imageUrl || "",
+      });
     } else {
-      setFormData({ name: "" });
+      setFormData({ name: "", imageUrl: "" });
     }
   }, [editingSubject, isOpen]);
 
@@ -42,6 +45,7 @@ const SubjectModal: React.FC<SubjectModalProps> = ({
     const dataToSave: SaveSubjectRequest = {
       id: editingSubject?.id || null,
       subjectName: trimmedName,
+      imageUrl: formData.imageUrl.trim() || undefined,
     };
 
     try {
@@ -94,6 +98,15 @@ const SubjectModal: React.FC<SubjectModalProps> = ({
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             required
             placeholder="Ví dụ: Toán học"
+          />
+          <Input
+            id="subjectImageUrl"
+            label="URL Hình ảnh (tùy chọn)"
+            value={formData.imageUrl}
+            onChange={(e) =>
+              setFormData({ ...formData, imageUrl: e.target.value })
+            }
+            placeholder="https://example.com/image.png"
           />
           <div className="flex justify-end gap-2 pt-4 border-t">
             <Button

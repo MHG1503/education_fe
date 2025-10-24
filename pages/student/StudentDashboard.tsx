@@ -90,8 +90,9 @@ const StudentDashboard: React.FC = () => {
       case "available":
         statusNode = (
           <>
+            {/* FIX: Corrected property 'duration' to 'durationMinutes' to match the Exam type definition. */}
             <p className="text-sm text-slate-500">
-              Thời gian: {exam.duration} phút
+              Thời gian: {exam.durationMinutes} phút
             </p>
             <Button
               as={Link}

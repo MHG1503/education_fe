@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
 import apiService from "../../services/api";
-import type { Exam, Question, UserAnswer } from "../../types";
+import type { Exam, Question, UserAnswerRequest } from "../../types";
 import QuizHeader from "../../components/student/quiz/QuizHeader";
 import QuestionDisplay from "../../components/student/quiz/QuestionDisplay";
 import QuizPalette from "../../components/student/quiz/QuizPalette";
@@ -19,21 +19,35 @@ const QuizPage: React.FC = () => {
   const [timeLeft, setTimeLeft] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [startTime, setStartTime] = useState<Date | null>(null);
 
   const handleSubmit = useCallback(async () => {
     if (!exam) return;
 
-    const userAnswersToSubmit: UserAnswer[] = Object.entries(answers).map(
-      ([questionId, selectedOptions]) => ({
+    const finishedAt = new Date();
+    const startedAtISO = startTime
+      ? startTime.toISOString()
+      : finishedAt.toISOString();
+    const finishedAtISO = finishedAt.toISOString();
+
+    const userAnswersToSubmit: UserAnswerRequest[] = Object.entries(
+      answers
+    ).flatMap(([questionId, selectedOptions]) => {
+      if (selectedOptions.length === 0) {
+        return [{ questionId: Number(questionId), selectedOptionId: null }];
+      }
+      return selectedOptions.map((optionId) => ({
         questionId: Number(questionId),
-        selectedOptionIds: selectedOptions,
-      })
-    );
+        selectedOptionId: optionId,
+      }));
+    });
 
     try {
       await apiService.exam_results.submitExam({
         examId: exam.id,
-        answers: userAnswersToSubmit,
+        answerRequests: userAnswersToSubmit,
+        startedAt: startedAtISO,
+        finishedAt: finishedAtISO,
       });
       alert("Nộp bài thành công!");
       navigate("/student/history");
@@ -44,7 +58,7 @@ const QuizPage: React.FC = () => {
         alert("Đã xảy ra lỗi không xác định khi nộp bài.");
       }
     }
-  }, [exam, answers, navigate]);
+  }, [exam, answers, navigate, startTime]);
 
   useEffect(() => {
     if (isNaN(examId)) {
@@ -58,7 +72,8 @@ const QuizPage: React.FC = () => {
         setIsLoading(true);
         const examData = await apiService.exams.getDetail(examId);
         setExam(examData);
-        setTimeLeft(examData.duration * 60); // Convert minutes to seconds
+        setTimeLeft(examData.durationMinutes * 60); // Convert minutes to seconds
+        setStartTime(new Date()); // Set start time when exam loads
         setError(null);
       } catch (err) {
         if (err instanceof Error) {
