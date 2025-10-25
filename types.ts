@@ -138,7 +138,6 @@ export interface Question {
 export interface SaveQuestionRequest {
   id?: number | null;
   content: string;
-  imageUrl?: string;
   subjectId: number;
   options: Option[];
   level?: string;
@@ -176,8 +175,7 @@ export interface Exam {
   title: string;
   description: string;
   durationMinutes: number; // Renamed from 'duration'
-  subjectId: number;
-  subjectName: string;
+  subject: Subject;
   questions: Question[];
   time?: string;
   totalMarks?: number;

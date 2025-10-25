@@ -26,11 +26,17 @@ const ExamList: React.FC<ExamListProps> = ({
           {exams.map((exam) => (
             <li
               key={exam.id}
-              className="p-3 bg-slate-50 rounded-md flex justify-between items-center"
+              className="p-3 bg-slate-50 rounded-md flex justify-between items-center hover:bg-slate-100 transition-colors"
             >
               <div>
-                <p className="font-semibold text-slate-700">{exam.title}</p>
-                {/* FIX: Corrected property 'duration' to 'durationMinutes' to match the Exam type definition. */}
+                <div className="flex items-center gap-2 mb-0.5">
+                  <p className="font-semibold text-slate-700">{exam.title}</p>
+                  {exam.grade && (
+                    <span className="px-2 py-0.5 text-xs font-medium bg-sky-100 text-sky-800 rounded-full">
+                      {exam.grade.subjectName}
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-slate-500">
                   {exam.description} - {exam.durationMinutes} phút
                 </p>

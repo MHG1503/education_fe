@@ -28,6 +28,9 @@ const ExamModal: React.FC<ExamModalProps> = ({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(45);
+  const [time, setTime] = useState("");
+  const [totalMarks, setTotalMarks] = useState(10);
+  const [isPublished, setIsPublished] = useState(false);
   const [selectedGradeId, setSelectedGradeId] = useState<number | undefined>();
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<Set<number>>(
     new Set()
@@ -73,6 +76,13 @@ const ExamModal: React.FC<ExamModalProps> = ({
     }
   }, []);
 
+  // Helper to format date for datetime-local input
+  const formatDateTimeForInput = (isoString: string | undefined) => {
+    if (!isoString) return "";
+    // The input requires 'YYYY-MM-DDTHH:MM', so we slice off seconds and timezone info.
+    return isoString.slice(0, 16);
+  };
+
   useEffect(() => {
     if (isOpen) {
       // Reset state and fetch data when modal opens
@@ -80,12 +90,18 @@ const ExamModal: React.FC<ExamModalProps> = ({
         setTitle(editingExam.title);
         setDescription(editingExam.description);
         setDurationMinutes(editingExam.durationMinutes);
+        setTime(formatDateTimeForInput(editingExam.time));
+        setTotalMarks(editingExam.totalMarks ?? 10);
+        setIsPublished(editingExam.isPublished ?? false);
         setSelectedGradeId(editingExam.grade?.id);
         setSelectedQuestionIds(new Set(editingExam.questions.map((q) => q.id)));
       } else {
         setTitle("");
         setDescription("");
         setDurationMinutes(45);
+        setTime("");
+        setTotalMarks(10);
+        setIsPublished(false);
         setSelectedGradeId(undefined);
         setSelectedQuestionIds(new Set());
       }
@@ -145,19 +161,28 @@ const ExamModal: React.FC<ExamModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || durationMinutes <= 0) {
-      alert("Vui lòng nhập đầy đủ thông tin (Tiêu đề, Thời gian > 0).");
+    if (!title.trim() || durationMinutes <= 0 || totalMarks < 0) {
+      alert(
+        "Vui lòng nhập đầy đủ thông tin (Tiêu đề, Thời gian > 0, Điểm >= 0)."
+      );
       return;
     }
     setIsSaving(true);
+
+    // Convert the datetime-local format 'YYYY-MM-DDTHH:mm' to 'YYYY-MM-DD HH:mm' for the backend
+    const formattedTime = time ? time.replace("T", " ") : undefined;
+
     const dataToSave: SaveExamRequest = {
       id: editingExam?.id || null,
       title: title.trim(),
       description: description.trim(),
       durationMinutes: durationMinutes,
+      time: formattedTime,
+      totalMarks: totalMarks,
       subjectId: subjectId,
       questionIds: Array.from(selectedQuestionIds),
       gradeId: selectedGradeId,
+      isPublished: isPublished,
     };
 
     try {
@@ -262,14 +287,67 @@ const ExamModal: React.FC<ExamModalProps> = ({
               )}
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                id="examDuration"
+                label="Thời gian làm bài (phút)"
+                type="number"
+                value={String(durationMinutes)}
+                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                required
+              />
+              <Input
+                id="examTotalMarks"
+                label="Tổng điểm"
+                type="number"
+                value={String(totalMarks)}
+                onChange={(e) => setTotalMarks(Number(e.target.value))}
+                required
+                step="0.5"
+                min="0"
+              />
+            </div>
+
             <Input
-              id="examDuration"
-              label="Thời gian làm bài (phút)"
-              type="number"
-              value={String(durationMinutes)}
-              onChange={(e) => setDurationMinutes(Number(e.target.value))}
-              required
+              id="examTime"
+              label="Thời gian diễn ra (tùy chọn)"
+              type="datetime-local"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
             />
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                Trạng thái
+              </label>
+              <div className="flex items-center space-x-4">
+                <button
+                  type="button"
+                  onClick={() => setIsPublished(!isPublished)}
+                  className={`${
+                    isPublished ? "bg-sky-600" : "bg-slate-200"
+                  } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2`}
+                  role="switch"
+                  aria-checked={isPublished}
+                >
+                  <span
+                    className={`${
+                      isPublished ? "translate-x-5" : "translate-x-0"
+                    } pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out`}
+                  />
+                </button>
+                <span
+                  className={`text-sm font-medium ${
+                    isPublished ? "text-sky-700" : "text-slate-600"
+                  }`}
+                >
+                  {isPublished ? "Đã xuất bản" : "Bản nháp"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Khi xuất bản, học sinh có thể thấy và làm bài thi này.
+              </p>
+            </div>
           </div>
 
           {/* Right Column: Question Selection */}

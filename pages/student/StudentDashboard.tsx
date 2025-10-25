@@ -129,7 +129,14 @@ const StudentDashboard: React.FC = () => {
         }`}
       >
         <div>
-          <h4 className="font-bold text-slate-700">{exam.title}</h4>
+          <div className="flex items-center gap-2 mb-1">
+            <h4 className="font-bold text-slate-700">{exam.title}</h4>
+            {exam.grade && (
+              <span className="px-2.5 py-1 text-xs font-semibold tracking-wide bg-indigo-100 text-indigo-800 rounded-full">
+                {exam.grade.subjectName}
+              </span>
+            )}
+          </div>
           <p className="text-sm text-slate-500">{exam.description}</p>
         </div>
         <div className="text-right space-y-1">{statusNode}</div>
