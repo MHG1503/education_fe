@@ -55,10 +55,10 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
   }, [resultId]);
 
   useEffect(() => {
-    if (details && window.MathJax?.typesetPromise) {
+    if (details && !isLoading && window.MathJax?.typesetPromise) {
       window.MathJax.typesetPromise();
     }
-  }, [details]);
+  }, [details, isLoading]);
 
   const getOptionClass = (option: Option, questionId: number): string => {
     const userAnswer = details?.result.answers.find(
@@ -128,6 +128,15 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
                 <p className="font-semibold text-slate-800 mb-2">
                   Câu {index + 1}:
                 </p>
+                {q.imageUrl && (
+                  <div className="mb-3">
+                    <img
+                      src={q.imageUrl}
+                      alt="Hình ảnh minh họa"
+                      className="max-w-full md:max-w-md mx-auto rounded-lg"
+                    />
+                  </div>
+                )}
                 <div
                   className="text-slate-800 mb-3"
                   dangerouslySetInnerHTML={{ __html: q.content }}

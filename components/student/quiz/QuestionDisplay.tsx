@@ -17,6 +17,15 @@ const QuestionDisplay: React.FC<QuestionDisplayProps> = ({
 
   return (
     <div className="mb-6">
+      {question.imageUrl && (
+        <div className="mb-4">
+          <img
+            src={question.imageUrl}
+            alt="Hình ảnh minh họa"
+            className="max-w-full md:max-w-lg mx-auto rounded-lg shadow-sm"
+          />
+        </div>
+      )}
       <h3
         className="text-xl font-semibold text-slate-900 mb-4"
         dangerouslySetInnerHTML={{ __html: question.content }}

@@ -1,135 +1,64 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState } from "react";
 import Button from "../../Button";
 import apiService from "../../../services/api";
-import type { Option, SaveQuestionRequest, QuestionType } from "../../../types";
-import Input from "../../Input";
 
-interface QuestionModalProps {
+interface ImportQuestionsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: () => void;
-  editingQuestionId: number | null;
-  subjectId: number;
+  onImportSuccess: () => void;
+  subjectName: string;
 }
 
-const QuestionModal: React.FC<QuestionModalProps> = ({
+const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
   isOpen,
   onClose,
-  onSave,
-  editingQuestionId,
-  subjectId,
+  onImportSuccess,
+  subjectName,
 }) => {
-  const [content, setContent] = useState("");
-  const [type, setType] = useState<QuestionType>("SINGLE_CHOICE");
-  const [level, setLevel] = useState("Dễ");
-  const [mark, setMark] = useState(1);
-  const [options, setOptions] = useState<Option[]>([
-    { content: "", isCorrect: true },
-    { content: "", isCorrect: false },
-    { content: "", isCorrect: false },
-    { content: "", isCorrect: false },
-  ]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [action, setAction] = useState("CREATE");
+  const [isUploading, setIsUploading] = useState(false);
 
-  const resetState = useCallback(() => {
-    setContent("");
-    setType("SINGLE_CHOICE");
-    setLevel("Dễ");
-    setMark(1);
-    setOptions([
-      { content: "", isCorrect: true },
-      { content: "", isCorrect: false },
-      { content: "", isCorrect: false },
-      { content: "", isCorrect: false },
-    ]);
-  }, []);
-
-  useEffect(() => {
-    if (isOpen && editingQuestionId) {
-      setIsLoading(true);
-      apiService.questions
-        .getDetail(editingQuestionId)
-        .then((data) => {
-          setContent(data.content);
-          setType(data.type);
-          setOptions(data.options);
-          setLevel(data.level || "Dễ");
-          setMark(data.mark || 1);
-        })
-        .catch((err) => alert(`Lỗi tải câu hỏi: ${err.message}`))
-        .finally(() => setIsLoading(false));
-    } else if (isOpen) {
-      resetState();
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setSelectedFile(e.target.files[0]);
     }
-  }, [isOpen, editingQuestionId, resetState]);
-
-  const handleOptionChange = (index: number, value: string) => {
-    const newOptions = [...options];
-    newOptions[index].content = value;
-    setOptions(newOptions);
-  };
-
-  const handleCorrectChange = (index: number) => {
-    const newOptions = options.map((opt, i) => {
-      if (type === "SINGLE_CHOICE") {
-        return { ...opt, isCorrect: i === index };
-      }
-      if (i === index) {
-        return { ...opt, isCorrect: !opt.isCorrect };
-      }
-      return opt;
-    });
-    setOptions(newOptions);
-  };
-
-  const addOption = () => {
-    setOptions([...options, { content: "", isCorrect: false }]);
-  };
-
-  const removeOption = (index: number) => {
-    if (options.length <= 2) {
-      alert("Một câu hỏi phải có ít nhất 2 đáp án.");
-      return;
-    }
-    setOptions(options.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!content.trim()) {
-      alert("Vui lòng nhập nội dung câu hỏi.");
+    if (!selectedFile) {
+      alert("Vui lòng chọn một file để import.");
       return;
     }
-    if (options.some((opt) => !opt.content.trim())) {
-      alert("Vui lòng nhập nội dung cho tất cả các đáp án.");
-      return;
-    }
-    if (!options.some((opt) => opt.isCorrect)) {
-      alert("Vui lòng chọn ít nhất một đáp án đúng.");
+    if (!subjectName) {
+      alert("Không xác định được tên môn học. Vui lòng thử lại.");
       return;
     }
 
-    setIsSaving(true);
-    const dataToSave: SaveQuestionRequest = {
-      id: editingQuestionId,
-      content,
-      subjectId: subjectId,
-      level,
-      mark,
-      options: options.map(({ id, ...rest }) => ({ ...rest, id: id || null })),
-    };
+    setIsUploading(true);
 
     try {
-      await apiService.questions.save(dataToSave);
-      alert("Lưu câu hỏi thành công!");
-      onSave();
+      const responseMessage = await apiService.questions.importFromFile(
+        selectedFile,
+        subjectName,
+        action
+      );
+      alert(responseMessage); // Show success message from backend
+      onImportSuccess();
       onClose();
     } catch (err) {
-      if (err instanceof Error) alert(`Lỗi: ${err.message}`);
+      if (err instanceof Error) {
+        alert(`Lỗi khi import file: ${err.message}`);
+      }
     } finally {
-      setIsSaving(false);
+      setIsUploading(false);
+      // Reset state
+      const fileInput = document.getElementById(
+        "fileImport"
+      ) as HTMLInputElement;
+      if (fileInput) fileInput.value = "";
+      setSelectedFile(null);
     }
   };
 
@@ -141,18 +70,16 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col relative"
+        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-lg relative"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header - Fixed */}
-        <div className="flex justify-between items-center border-b px-6 py-4 flex-shrink-0">
+        <div className="flex justify-between items-center border-b pb-3 mb-4">
           <h3 className="text-xl font-bold text-slate-800">
-            {editingQuestionId ? "Cập nhật câu hỏi" : "Tạo câu hỏi mới"}
+            Import câu hỏi từ file
           </h3>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 transition-colors"
-            type="button"
+            className="text-slate-500 hover:text-slate-800"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -170,160 +97,127 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
             </svg>
           </button>
         </div>
-
-        {isLoading ? (
-          <div className="p-6 text-center text-slate-600">
-            Đang tải câu hỏi...
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="text-sm text-slate-600 bg-slate-50 p-4 rounded-lg border border-slate-200">
+            <p className="font-semibold mb-3 text-slate-800">
+              Hướng dẫn & Cấu trúc file Excel (.xlsx):
+            </p>
+            <ul className="list-disc list-inside space-y-2">
+              <li>
+                <strong className="text-slate-700">Lưu ý quan trọng:</strong>{" "}
+                Tên các cột (hàng đầu tiên) phải <strong>chính xác</strong> như
+                mô tả, bao gồm cả chữ hoa và khoảng trắng.
+              </li>
+              <li>
+                Cột{" "}
+                <code className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-sm">
+                  Question
+                </code>
+                : Nội dung câu hỏi.
+              </li>
+              <li>
+                Cột{" "}
+                <code className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-sm">
+                  Mark
+                </code>
+                : Điểm số cho câu hỏi (ví dụ: 1, 2.5).
+              </li>
+              <li>
+                Cột{" "}
+                <code className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-sm">
+                  Level
+                </code>
+                : Mức độ khó. Phải điền chính xác một trong các giá trị sau:{" "}
+                <code className="font-mono bg-slate-200 px-1 py-0.5 rounded text-xs">
+                  Dễ
+                </code>
+                ,{" "}
+                <code className="font-mono bg-slate-200 px-1 py-0.5 rounded text-xs">
+                  Trung bình
+                </code>
+                ,{" "}
+                <code className="font-mono bg-slate-200 px-1 py-0.5 rounded text-xs">
+                  Khó
+                </code>
+                .
+              </li>
+              <li>
+                Cột{" "}
+                <code className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-sm">
+                  Correct Answer
+                </code>
+                : <strong>Số thứ tự</strong> của đáp án đúng. Ví dụ: nếu{" "}
+                <code className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-sm">
+                  Answer 3
+                </code>{" "}
+                là đáp án đúng, cột này điền số <strong>3</strong>.
+              </li>
+              <li>
+                Các cột{" "}
+                <code className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-sm">
+                  Answer 1
+                </code>
+                ,{" "}
+                <code className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-sm">
+                  Answer 2
+                </code>
+                , ...: Nội dung các đáp án tương ứng.
+              </li>
+            </ul>
+            <div className="mt-4 text-xs text-slate-500 bg-white border border-slate-200 p-2 rounded-md">
+              <p>
+                <strong>Mẹo:</strong> Bạn có thể tạo file mẫu với các cột trên
+                và thêm dữ liệu để đảm bảo định dạng chính xác trước khi import
+                hàng loạt.
+              </p>
+            </div>
           </div>
-        ) : (
-          <form
-            onSubmit={handleSubmit}
-            className="flex flex-col flex-1 overflow-hidden"
-          >
-            {/* Scrollable Content */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
-              {/* Question Content */}
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  Nội dung câu hỏi
-                </label>
-                <textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="Nhập nội dung câu hỏi..."
-                  className="block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-sm bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 min-h-[100px]"
-                />
-              </div>
 
-              {/* Type, Level, Mark Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label
-                    htmlFor="questionType"
-                    className="block text-sm font-medium text-slate-700 mb-2"
-                  >
-                    Loại câu hỏi
-                  </label>
-                  <select
-                    id="questionType"
-                    value={type}
-                    onChange={(e) => setType(e.target.value as QuestionType)}
-                    className="block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-sm bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
-                  >
-                    <option value="SINGLE_CHOICE">Một đáp án</option>
-                    <option value="MULTIPLE_CHOICE">Nhiều đáp án</option>
-                  </select>
-                </div>
+          <div>
+            <label
+              htmlFor="importAction"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Hành động
+            </label>
+            <select
+              id="importAction"
+              value={action}
+              onChange={(e) => setAction(e.target.value)}
+              className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-sky-500 focus:border-sky-500 sm:text-sm rounded-md"
+            >
+              <option value="CREATE">Tạo mới câu hỏi</option>
+              <option value="UPDATE" disabled>
+                Cập nhật câu hỏi đã có (Chưa hỗ trợ)
+              </option>
+            </select>
+          </div>
 
-                <div>
-                  <label
-                    htmlFor="questionLevel"
-                    className="block text-sm font-medium text-slate-700 mb-2"
-                  >
-                    Độ khó
-                  </label>
-                  <select
-                    id="questionLevel"
-                    value={level}
-                    onChange={(e) => setLevel(e.target.value)}
-                    className="block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-sm bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
-                  >
-                    <option value="Dễ">Dễ</option>
-                    <option value="Trung bình">Trung bình</option>
-                    <option value="Khó">Khó</option>
-                  </select>
-                </div>
+          <input
+            type="file"
+            id="fileImport"
+            accept=".xlsx, .xls"
+            onChange={handleFileChange}
+            className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100"
+          />
 
-                <Input
-                  id="questionMark"
-                  label="Điểm số"
-                  type="number"
-                  value={mark}
-                  onChange={(e) => setMark(Number(e.target.value))}
-                  min={0}
-                  step={0.5}
-                />
-              </div>
-
-              {/* Options */}
-              <div className="space-y-3">
-                <label className="block text-sm font-medium text-slate-700">
-                  Các đáp án
-                </label>
-                {options.map((opt, index) => (
-                  <div key={index} className="flex items-start gap-3 group">
-                    <input
-                      type={type === "SINGLE_CHOICE" ? "radio" : "checkbox"}
-                      name="correctOption"
-                      checked={opt.isCorrect}
-                      onChange={() => handleCorrectChange(index)}
-                      className="h-5 w-5 mt-2.5 text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer flex-shrink-0"
-                    />
-                    <div className="flex-1">
-                      <textarea
-                        value={opt.content}
-                        onChange={(e) =>
-                          handleOptionChange(index, e.target.value)
-                        }
-                        placeholder={`Đáp án ${index + 1}...`}
-                        className="block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-sm bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 min-h-[44px]"
-                      />
-                    </div>
-                    <div className="flex items-center mt-1.5 space-x-1">
-                      <button
-                        type="button"
-                        onClick={() => removeOption(index)}
-                        className="text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-all duration-200 opacity-0 group-hover:opacity-100"
-                        title="Xóa đáp án"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-5 w-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                          />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-                <Button
-                  type="button"
-                  variant="light"
-                  size="sm"
-                  onClick={addOption}
-                >
-                  + Thêm đáp án
-                </Button>
-              </div>
-            </div>
-
-            {/* Footer - Fixed */}
-            <div className="flex justify-end gap-3 px-6 py-4 border-t bg-slate-50 flex-shrink-0">
-              <Button
-                type="button"
-                variant="light"
-                onClick={onClose}
-                disabled={isSaving}
-              >
-                Hủy
-              </Button>
-              <Button type="submit" variant="primary" disabled={isSaving}>
-                {isSaving ? "Đang lưu..." : "Lưu câu hỏi"}
-              </Button>
-            </div>
-          </form>
-        )}
+          <div className="flex justify-end gap-2 pt-4 border-t">
+            <Button
+              type="button"
+              variant="light"
+              onClick={onClose}
+              disabled={isUploading}
+            >
+              Hủy
+            </Button>
+            <Button type="submit" disabled={isUploading || !selectedFile}>
+              {isUploading ? "Đang xử lý..." : "Import"}
+            </Button>
+          </div>
+        </form>
       </div>
     </div>
   );
 };
 
-export default QuestionModal;
+export default ImportQuestionsModal;

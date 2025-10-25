@@ -34,9 +34,6 @@ const ExamModal: React.FC<ExamModalProps> = ({
       if (editingExam) {
         setTitle(editingExam.title);
         setDescription(editingExam.description);
-        {
-          /* FIX: Corrected property 'duration' to 'durationMinutes' to match the Exam type definition. */
-        }
         setDurationMinutes(editingExam.durationMinutes);
         const initialSelectedIds = new Set(
           editingExam.questions.map((q) => q.id)
@@ -58,7 +55,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
       // Use a timeout to ensure the DOM has updated
       setTimeout(() => window.MathJax.typesetPromise(), 0);
     }
-  }, [isOpen, searchKeyword, availableQuestions]);
+  }, [isOpen, searchKeyword, availableQuestions, selectedQuestionIds]);
 
   const handleToggleQuestion = (questionId: number) => {
     setSelectedQuestionIds((prev) => {
@@ -147,7 +144,6 @@ const ExamModal: React.FC<ExamModalProps> = ({
             </svg>
           </button>
         </div>
-        {/* FIX: Add an ID to the form to link the external submit button. */}
         <form
           id="exam-modal-form"
           onSubmit={handleSubmit}
@@ -245,7 +241,6 @@ const ExamModal: React.FC<ExamModalProps> = ({
           >
             Hủy
           </Button>
-          {/* FIX: Remove the problematic onClick handler and add the `form` attribute to link this button to the form. */}
           <Button type="submit" form="exam-modal-form" disabled={isSaving}>
             {isSaving ? "Đang lưu..." : "Lưu bài thi"}
           </Button>

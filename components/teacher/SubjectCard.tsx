@@ -13,11 +13,11 @@ const subjectIcons: Record<string, React.ReactNode> = {
   default: (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="h-10 w-10"
+      className="h-12 w-12"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={1.5}
+      strokeWidth={1}
     >
       <path
         strokeLinecap="round"
@@ -29,11 +29,11 @@ const subjectIcons: Record<string, React.ReactNode> = {
   "toán học": (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="h-10 w-10"
+      className="h-12 w-12"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={1.5}
+      strokeWidth={1}
     >
       <path
         strokeLinecap="round"
@@ -45,11 +45,11 @@ const subjectIcons: Record<string, React.ReactNode> = {
   "vật lý": (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="h-10 w-10"
+      className="h-12 w-12"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={1.5}
+      strokeWidth={1}
     >
       <path
         strokeLinecap="round"
@@ -61,11 +61,11 @@ const subjectIcons: Record<string, React.ReactNode> = {
   "hóa học": (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="h-10 w-10"
+      className="h-12 w-12"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={1.5}
+      strokeWidth={1}
     >
       <path
         strokeLinecap="round"
@@ -93,74 +93,15 @@ const SubjectCard: React.FC<SubjectCardProps> = ({
   const color = subjectColors[subjectNameLower] || subjectColors.default;
 
   return (
-    <Card className="group relative hover:shadow-xl hover:-translate-y-1.5 transition-transform duration-300 h-full flex flex-col justify-between p-0 overflow-hidden">
-      <div className="flex-1">
-        <div className="absolute top-3 right-3 z-10 flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <button
-            onClick={() => onEdit(subject)}
-            className="p-2 text-slate-600 bg-white/80 backdrop-blur-sm hover:text-sky-600 rounded-full hover:bg-white transition-colors"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-              />
-            </svg>
-          </button>
-          <button
-            onClick={() => onDelete(subject.id)}
-            className="p-2 text-slate-600 bg-white/80 backdrop-blur-sm hover:text-red-600 rounded-full hover:bg-white transition-colors"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-              />
-            </svg>
-          </button>
-        </div>
-
-        {subject.imageUrl ? (
-          <img
-            src={subject.imageUrl}
-            alt={subject.subjectName}
-            className="h-32 w-full object-cover"
-          />
-        ) : (
-          <div className={`p-6 ${color}`}>{icon}</div>
-        )}
-        <div className={`p-6 ${!subject.imageUrl ? "pt-2" : "pt-4"}`}>
-          <h3 className="text-xl font-bold text-slate-800">
-            {subject.subjectName}
-          </h3>
-        </div>
-      </div>
-
-      <div className="px-6 pb-6 mt-auto">
-        <Link
-          to={`/teacher/exams/${subject.id}`}
-          className="flex items-center text-sky-600 font-semibold text-sm"
+    <Card className="group relative hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 h-full flex flex-col p-0 overflow-hidden">
+      <div className="absolute top-3 right-3 z-10 flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+        <button
+          onClick={() => onEdit(subject)}
+          className="p-2 text-slate-600 bg-white/80 backdrop-blur-sm hover:text-sky-600 rounded-full hover:bg-white transition-colors"
         >
-          <span>Quản lý câu hỏi</span>
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            className="h-4 w-4 ml-1 transform group-hover:translate-x-1 transition-transform"
+            className="h-5 w-5"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -169,10 +110,73 @@ const SubjectCard: React.FC<SubjectCardProps> = ({
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
-              d="M17 8l4 4m0 0l-4 4m4-4H3"
+              d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
             />
           </svg>
-        </Link>
+        </button>
+        <button
+          onClick={() => onDelete(subject.id)}
+          className="p-2 text-slate-600 bg-white/80 backdrop-blur-sm hover:text-red-600 rounded-full hover:bg-white transition-colors"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-5 w-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <Link to={`/teacher/exams/${subject.id}`} className="block">
+        <div className="h-40 bg-slate-100 flex items-center justify-center overflow-hidden">
+          {subject.imageUrl ? (
+            <img
+              src={subject.imageUrl}
+              alt={subject.subjectName}
+              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className={`p-6 ${color}`}>{icon}</div>
+          )}
+        </div>
+      </Link>
+
+      <div className="p-6 flex-1 flex flex-col justify-between">
+        <div>
+          <h3 className="text-xl font-bold text-slate-800">
+            {subject.subjectName}
+          </h3>
+        </div>
+        <div className="mt-4">
+          <Link
+            to={`/teacher/exams/${subject.id}`}
+            className="flex items-center text-sky-600 font-semibold text-sm"
+          >
+            <span>Quản lý câu hỏi & bài thi</span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-4 w-4 ml-1 transform group-hover:translate-x-1 transition-transform"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M17 8l4 4m0 0l-4 4m4-4H3"
+              />
+            </svg>
+          </Link>
+        </div>
       </div>
     </Card>
   );

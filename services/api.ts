@@ -26,19 +26,37 @@ import type {
 } from "../types";
 
 // Helper function to enrich question data with a 'type' property
-// This ensures frontend components work correctly even if the API response omits the 'type' field.
+// This ensures frontend components work correctly even if the API response omits the 'type' field or has null content.
 const _enrichQuestion = (
-  q: Omit<Question, "type"> & { type?: Question["type"] }
-): Question => {
-  // If type is already present, respect it. Otherwise, calculate it.
-  if (q.type) {
-    return q as Question;
+  // Loosen the input type to acknowledge that API data might not be perfectly clean
+  q: Omit<Question, "type" | "content" | "options"> & {
+    content?: string | null;
+    type?: Question["type"];
+    options?: (Partial<Option> | null)[];
   }
-  const correctOptionsCount = q.options.filter((opt) => opt.isCorrect).length;
+): Question => {
+  // Ensure options is a valid array, and each option's content is a safe string.
+  const options = (q.options || [])
+    .filter((opt): opt is Partial<Option> => opt != null)
+    .map((opt) => ({
+      id: opt.id ?? null,
+      content: opt.content || "",
+      isCorrect: opt.isCorrect ?? false,
+      explanation: opt.explanation,
+    }));
+
+  // Determine type based on the number of correct answers.
+  const correctOptionsCount = options.filter((opt) => opt.isCorrect).length;
+  const type =
+    q.type || (correctOptionsCount > 1 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE");
+
+  // Reconstruct the question object, ensuring critical fields like 'content' are valid strings.
   return {
     ...q,
-    type: correctOptionsCount > 1 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE",
-  };
+    content: q.content || "", // Coalesce null/undefined content to an empty string
+    options,
+    type,
+  } as Question;
 };
 
 const api = {
@@ -72,8 +90,9 @@ const api = {
       pageNum = 1,
       pageSize = 10
     ): Promise<PagedResponse<ExamResult>> => {
+      const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
       const res = await axiosClient.get(
-        `/user/my_exam_results?pageNum=${pageNum}&pageSize=${pageSize}`
+        `/user/my_exam_results?pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
       return res.data;
     },
@@ -85,8 +104,9 @@ const api = {
       pageNum = 1,
       pageSize = 10
     ): Promise<PagedResponse<ExamResult>> => {
+      const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
       const res = await axiosClient.get(
-        `/exam_result/list?pageNum=${pageNum}&pageSize=${pageSize}`
+        `/exam_result/list?pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
       return res.data;
     },
@@ -94,8 +114,9 @@ const api = {
       pageNum = 1,
       pageSize = 10
     ): Promise<PagedResponse<ExamResult>> => {
+      const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
       const res = await axiosClient.get(
-        `/exam_result/list_by_user?pageNum=${pageNum}&pageSize=${pageSize}`
+        `/exam_result/list_by_user?pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
       return res.data;
     },
@@ -117,8 +138,9 @@ const api = {
       pageNum = 1,
       pageSize = 10
     ): Promise<PagedResponse<Exam>> => {
+      const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
       const res = await axiosClient.get(
-        `/exams/list?pageNum=${pageNum}&pageSize=${pageSize}`
+        `/exams/list?pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
       return res.data;
     },
@@ -138,8 +160,9 @@ const api = {
       pageNum = 1,
       pageSize = 100
     ): Promise<PagedResponse<Exam>> => {
+      const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
       const res = await axiosClient.get(
-        `/exams/list_by_subject?subjectId=${subjectId}&pageNum=${pageNum}&pageSize=${pageSize}`
+        `/exams/list_by_subject?subjectId=${subjectId}&pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
       return res.data;
     },
@@ -192,9 +215,25 @@ const api = {
   // Questions (Teachers)
   questions: {
     getList: async (
-      data: ListQuestionsRequest
+      params: ListQuestionsRequest
     ): Promise<PagedResponse<Question>> => {
-      const res = await axiosClient.post("/questions/list", data);
+      const queryParams = new URLSearchParams();
+      if (params.pageNum !== undefined)
+        queryParams.append("pageNum", String(params.pageNum));
+      if (params.pageSize !== undefined)
+        queryParams.append("pageSize", String(params.pageSize));
+      if (params.subjectId !== undefined)
+        queryParams.append("subjectId", String(params.subjectId));
+      if (params.keyword) queryParams.append("keyword", params.keyword);
+      if (params.type) queryParams.append("type", params.type);
+      if (params.level) queryParams.append("level", params.level);
+      if (params.mark !== undefined)
+        queryParams.append("mark", String(params.mark));
+
+      const res = await axiosClient.get(
+        `/questions/list?${queryParams.toString()}`
+      );
+      console.log(res.data);
       // Enrich questions with type for UI consistency
       if (res.data && res.data.content) {
         res.data.content = res.data.content.map(_enrichQuestion);
@@ -218,10 +257,22 @@ const api = {
       await axiosClient.delete(`/questions/delete?id=${id}`);
     },
 
-    importFile: async (formData: FormData): Promise<void> => {
-      await axiosClient.post("/questions/import-file", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+    importFromFile: async (
+      file: File,
+      subjectName: string,
+      action: string
+    ): Promise<string> => {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("subject", subjectName);
+      formData.append("action", action);
+
+      const res = await axiosClient.post("/questions/import-file", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
       });
+      return res.data; // Backend returns a string message
     },
   },
 
@@ -231,8 +282,9 @@ const api = {
       pageNum = 1,
       pageSize = 10
     ): Promise<PagedResponse<Grade>> => {
+      const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
       const res = await axiosClient.get(
-        `/grades/list?pageNum=${pageNum}&pageSize=${pageSize}`
+        `/grades/list?pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
       return res.data;
     },

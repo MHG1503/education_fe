@@ -45,7 +45,7 @@ const SubjectModal: React.FC<SubjectModalProps> = ({
     const dataToSave: SaveSubjectRequest = {
       id: editingSubject?.id || null,
       subjectName: trimmedName,
-      imageUrl: formData.imageUrl.trim() || undefined,
+      imageUrl: formData.imageUrl.trim() || undefined, // Send undefined if empty so it doesn't get saved as an empty string
     };
 
     try {

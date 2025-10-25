@@ -22,7 +22,7 @@ const StudentDashboard: React.FC = () => {
         // Fetch both exams and user's past results concurrently
         const [examsResponse, resultsResponse] = await Promise.all([
           apiService.exams.getList(1, 20), // Fetch first 20 exams
-          apiService.exam_results.getListByUser(1, 100), // Fetch up to 100 recent results
+          apiService.user.getMyExamResults(1, 100), // Fetch up to 100 recent results
         ]);
 
         const availableExams = examsResponse.content;

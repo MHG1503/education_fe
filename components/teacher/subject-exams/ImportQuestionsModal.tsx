@@ -6,33 +6,59 @@ interface ImportQuestionsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onImportSuccess: () => void;
-  subjectId: number;
+  subjectName: string;
 }
 
 const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
   isOpen,
   onClose,
   onImportSuccess,
-  subjectId,
+  subjectName,
 }) => {
-  const [importFile, setImportFile] = useState<File | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [action, setAction] = useState("CREATE");
+  const [isUploading, setIsUploading] = useState(false);
 
-  const handleImportFile = async (e: React.FormEvent) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setSelectedFile(e.target.files[0]);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!importFile) {
+    if (!selectedFile) {
       alert("Vui lòng chọn một file để import.");
       return;
     }
-    const formData = new FormData();
-    formData.append("file", importFile);
-    formData.append("subjectId", String(subjectId));
+    if (!subjectName) {
+      alert("Không xác định được tên môn học. Vui lòng thử lại.");
+      return;
+    }
+
+    setIsUploading(true);
+
     try {
-      await apiService.questions.importFile(formData);
-      alert("Import câu hỏi thành công!");
-      setImportFile(null);
+      const responseMessage = await apiService.questions.importFromFile(
+        selectedFile,
+        subjectName,
+        action
+      );
+      alert(responseMessage); // Show success message from backend
       onImportSuccess();
+      onClose();
     } catch (err) {
-      if (err instanceof Error) alert(`Lỗi: ${err.message}`);
+      if (err instanceof Error) {
+        alert(`Lỗi khi import file: ${err.message}`);
+      }
+    } finally {
+      setIsUploading(false);
+      // Reset state
+      const fileInput = document.getElementById(
+        "fileImport"
+      ) as HTMLInputElement;
+      if (fileInput) fileInput.value = "";
+      setSelectedFile(null);
     }
   };
 
@@ -44,7 +70,7 @@ const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-md relative"
+        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-lg relative"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-between items-center border-b pb-3 mb-4">
@@ -71,59 +97,90 @@ const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
             </svg>
           </button>
         </div>
-        <form onSubmit={handleImportFile} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="text-sm text-slate-600 bg-slate-50 p-3 rounded-md border border-slate-200">
+            <p className="font-semibold mb-2">
+              Cấu trúc file Excel (.xlsx) yêu cầu:
+            </p>
+            <ul className="list-disc list-inside space-y-1">
+              <li>
+                Cột có tiêu đề{" "}
+                <span className="font-mono bg-slate-200 px-1 rounded">
+                  Question
+                </span>
+                : Nội dung câu hỏi
+              </li>
+              <li>
+                Cột có tiêu đề{" "}
+                <span className="font-mono bg-slate-200 px-1 rounded">
+                  Mark
+                </span>
+                : Điểm số (mặc định là 1)
+              </li>
+              <li>
+                Cột có tiêu đề{" "}
+                <span className="font-mono bg-slate-200 px-1 rounded">
+                  Level
+                </span>
+                : Mức độ (Dễ, Trung bình, Khó)
+              </li>
+              <li>
+                Cột có tiêu đề{" "}
+                <span className="font-mono bg-slate-200 px-1 rounded">
+                  Correct Answer
+                </span>
+                : Số thứ tự của đáp án đúng (ví dụ: 1, 2)
+              </li>
+              <li>
+                Các cột có tiêu đề bắt đầu bằng{" "}
+                <span className="font-mono bg-slate-200 px-1 rounded">
+                  Answer
+                </span>{" "}
+                (ví dụ: Answer 1, Answer 2, ...): Nội dung các đáp án
+              </li>
+            </ul>
+          </div>
+
           <div>
             <label
-              htmlFor="file-upload"
+              htmlFor="importAction"
               className="block text-sm font-medium text-slate-700"
             >
-              Chọn file
+              Hành động
             </label>
-            <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-300 border-dashed rounded-md">
-              <div className="space-y-1 text-center">
-                <svg
-                  className="mx-auto h-12 w-12 text-slate-400"
-                  stroke="currentColor"
-                  fill="none"
-                  viewBox="0 0 48 48"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <div className="flex text-sm text-slate-600">
-                  <label
-                    htmlFor="file-upload"
-                    className="relative cursor-pointer bg-white rounded-md font-medium text-sky-600 hover:text-sky-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-sky-500"
-                  >
-                    <span>Tải file lên</span>
-                    <input
-                      id="file-upload"
-                      name="file-upload"
-                      type="file"
-                      className="sr-only"
-                      onChange={(e) =>
-                        setImportFile(e.target.files?.[0] || null)
-                      }
-                    />
-                  </label>
-                  <p className="pl-1">hoặc kéo và thả</p>
-                </div>
-                <p className="text-xs text-slate-500">
-                  {importFile ? importFile.name : "DOCX, XLSX, ..."}
-                </p>
-              </div>
-            </div>
+            <select
+              id="importAction"
+              value={action}
+              onChange={(e) => setAction(e.target.value)}
+              className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-sky-500 focus:border-sky-500 sm:text-sm rounded-md"
+            >
+              <option value="CREATE">Tạo mới câu hỏi</option>
+              <option value="UPDATE" disabled>
+                Cập nhật câu hỏi đã có (Chưa hỗ trợ)
+              </option>
+            </select>
           </div>
+
+          <input
+            type="file"
+            id="fileImport"
+            accept=".xlsx, .xls"
+            onChange={handleFileChange}
+            className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100"
+          />
+
           <div className="flex justify-end gap-2 pt-4 border-t">
-            <Button type="button" variant="light" onClick={onClose}>
+            <Button
+              type="button"
+              variant="light"
+              onClick={onClose}
+              disabled={isUploading}
+            >
               Hủy
             </Button>
-            <Button type="submit">Import</Button>
+            <Button type="submit" disabled={isUploading || !selectedFile}>
+              {isUploading ? "Đang xử lý..." : "Import"}
+            </Button>
           </div>
         </form>
       </div>

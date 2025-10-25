@@ -86,7 +86,11 @@ export interface SaveSubjectRequest {
 // Grade
 export interface Grade {
   id: number;
-  subjectName: string; // This is grade name, e.g., "Khối 6"
+  /**
+   * Note: This property stores the name of the grade (e.g., "Khối 6", "Khối 7"),
+   * not the name of a subject. The naming is based on the backend entity.
+   */
+  subjectName: string;
   imageUrl?: string;
   subjects?: Subject[];
 }
@@ -122,8 +126,10 @@ export interface SaveOptionRequest {
 export interface Question {
   id: number;
   content: string;
+  imageUrl?: string;
   type: QuestionType;
-  subject: Subject;
+  subjectId: number;
+  subjectName: string;
   options: Option[];
   level?: string;
   mark?: number;
@@ -132,6 +138,7 @@ export interface Question {
 export interface SaveQuestionRequest {
   id?: number | null;
   content: string;
+  imageUrl?: string;
   subjectId: number;
   options: Option[];
   level?: string;
@@ -148,13 +155,29 @@ export interface ListQuestionsRequest {
   mark?: number;
 }
 
+// Excel Import
+export interface QuestionExcelDTO {
+  question: string;
+  mark: string;
+  level: string;
+  correctAnswer: string;
+  answers: Record<string, string>;
+}
+
+export interface ImportQuestionsFromJsonRequest {
+  subjectId: number;
+  action: string;
+  questions: QuestionExcelDTO[];
+}
+
 // Exam
 export interface Exam {
   id: number;
   title: string;
   description: string;
   durationMinutes: number; // Renamed from 'duration'
-  subject: Subject;
+  subjectId: number;
+  subjectName: string;
   questions: Question[];
   time?: string;
   totalMarks?: number;

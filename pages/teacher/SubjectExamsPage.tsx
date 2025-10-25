@@ -2,13 +2,20 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import Card from "../../components/Card";
 import apiService from "../../services/api";
-import type { Subject, Exam, Question, SaveExamRequest } from "../../types";
+import type {
+  Subject,
+  Exam,
+  Question,
+  SaveExamRequest,
+  PagedResponse,
+} from "../../types";
 
 import ExamList from "../../components/teacher/subject-exams/ExamList";
 import QuestionList from "../../components/teacher/subject-exams/QuestionList";
 import ExamModal from "../../components/teacher/subject-exams/ExamModal";
 import QuestionModal from "../../components/teacher/subject-exams/QuestionModal";
 import ImportQuestionsModal from "../../components/teacher/subject-exams/ImportQuestionsModal";
+import Button from "../../components/Button";
 
 const SubjectExamsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -16,9 +23,11 @@ const SubjectExamsPage: React.FC = () => {
 
   const [subject, setSubject] = useState<Subject | null>(null);
   const [exams, setExams] = useState<Exam[]>([]);
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [questionsPage, setQuestionsPage] =
+    useState<PagedResponse<Question> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Modal states
   const [isExamModalOpen, setIsExamModalOpen] = useState(false);
@@ -44,19 +53,20 @@ const SubjectExamsPage: React.FC = () => {
         apiService.exams.getListBySubject(subjectId, 1, 100),
         apiService.questions.getList({
           subjectId,
-          pageSize: 500,
+          pageNum: currentPage - 1,
+          pageSize: 10,
           keyword: searchKeyword,
         }),
       ]);
       setSubject(subjectData);
       setExams(examsData?.content || []);
-      setQuestions(questionsData?.content || []);
+      setQuestionsPage(questionsData);
     } catch (err) {
       if (err instanceof Error) setError(err.message);
     } finally {
       setIsLoading(false);
     }
-  }, [subjectId, searchKeyword]);
+  }, [subjectId, searchKeyword, currentPage]);
 
   useEffect(() => {
     fetchData();
@@ -95,6 +105,7 @@ const SubjectExamsPage: React.FC = () => {
 
   // Question handlers
   const handleSaveQuestion = () => {
+    setSearchKeyword(""); // Clear search to ensure new question is visible
     fetchData();
   };
   const handleDeleteQuestion = async (questionId: number) => {
@@ -104,8 +115,44 @@ const SubjectExamsPage: React.FC = () => {
     }
   };
 
+  const handlePageChange = (newPage: number) => {
+    if (newPage > 0 && newPage <= (questionsPage?.totalPages ?? 1)) {
+      setCurrentPage(newPage);
+    }
+  };
+
+  const renderPagination = () => {
+    if (!questionsPage || questionsPage.totalPages <= 1) return null;
+
+    return (
+      <div className="mt-4 flex justify-between items-center">
+        <Button
+          onClick={() => handlePageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+          variant="light"
+          size="sm"
+        >
+          Trang trước
+        </Button>
+        <span className="text-sm text-slate-600">
+          Trang {currentPage} / {questionsPage.totalPages}
+        </span>
+        <Button
+          onClick={() => handlePageChange(currentPage + 1)}
+          disabled={currentPage === questionsPage.totalPages}
+          variant="light"
+          size="sm"
+        >
+          Trang sau
+        </Button>
+      </div>
+    );
+  };
+
   if (isLoading) return <p>Đang tải dữ liệu...</p>;
   if (error) return <p className="text-red-500">Lỗi: {error}</p>;
+
+  const questions = questionsPage?.content || [];
 
   return (
     <div className="space-y-6">
@@ -137,6 +184,7 @@ const SubjectExamsPage: React.FC = () => {
           <Card>
             <QuestionList
               questions={questions}
+              totalQuestions={questionsPage?.totalElements || 0}
               searchKeyword={searchKeyword}
               onSearchChange={setSearchKeyword}
               onOpenImportModal={() => setIsImportModalOpen(true)}
@@ -150,6 +198,7 @@ const SubjectExamsPage: React.FC = () => {
               }}
               onDeleteQuestion={handleDeleteQuestion}
             />
+            {renderPagination()}
           </Card>
         </div>
       </div>
@@ -174,7 +223,7 @@ const SubjectExamsPage: React.FC = () => {
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         onImportSuccess={fetchData}
-        subjectId={subjectId}
+        subjectName={subject?.subjectName || ""}
       />
     </div>
   );
