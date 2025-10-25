@@ -164,10 +164,6 @@ const api = {
       const res = await axiosClient.get(
         `/exams/list_by_subject?subjectId=${subjectId}&pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
-      console.log(
-        "Dữ liệu nhận được từ API GET /exams/list_by_subject:",
-        res.data
-      );
       return res.data;
     },
 

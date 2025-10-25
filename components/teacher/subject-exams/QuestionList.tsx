@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Button from "../../Button";
 import Input from "../../Input";
 import type { Question } from "../../../types";
@@ -27,9 +27,38 @@ const QuestionList: React.FC<QuestionListProps> = ({
   const [expandedQuestionId, setExpandedQuestionId] = useState<number | null>(
     null
   );
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Render MathJax khi questions thay đổi
+  useEffect(() => {
+    const renderMath = async () => {
+      if (window.MathJax?.typesetPromise) {
+        try {
+          // Đợi MathJax khởi động xong
+          await window.MathJax.startup.promise;
+
+          // Clear cache cũ
+          if (containerRef.current) {
+            window.MathJax.typesetClear([containerRef.current]);
+          }
+
+          // Render lại
+          await window.MathJax.typesetPromise(
+            containerRef.current ? [containerRef.current] : undefined
+          );
+        } catch (err) {
+          console.error("MathJax rendering error:", err);
+        }
+      }
+    };
+
+    // Delay nhỏ để đảm bảo DOM đã render
+    const timer = setTimeout(renderMath, 50);
+    return () => clearTimeout(timer);
+  }, [questions, expandedQuestionId]);
 
   return (
-    <div>
+    <div ref={containerRef}>
       <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-4">
         <h3 className="text-xl font-bold text-slate-800">
           Ngân hàng câu hỏi ({totalQuestions})

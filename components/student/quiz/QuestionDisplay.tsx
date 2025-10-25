@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import type { Question, Option as OptionType } from "../../../types";
 
 interface QuestionDisplayProps {
@@ -14,6 +14,13 @@ const QuestionDisplay: React.FC<QuestionDisplayProps> = ({
 }) => {
   const isMultipleChoice = question.type === "MULTIPLE_CHOICE";
   const selectedOptions = userAnswers[question.id] || [];
+
+  useEffect(() => {
+    // Trigger MathJax to re-render formulas when the question changes.
+    if (window.MathJax?.typesetPromise) {
+      window.MathJax.typesetPromise();
+    }
+  }, [question]);
 
   return (
     <div className="mb-6">

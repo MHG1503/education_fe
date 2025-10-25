@@ -1,10 +1,12 @@
+import "mathlive"; // Import for side effects - registers the <math-field> custom element.
 import React, {
   useRef,
   useEffect,
   forwardRef,
   useImperativeHandle,
 } from "react";
-import type { MathfieldElement } from "mathlive";
+// We still need the types for props and refs
+import type { MathfieldElement, MathfieldOptions } from "mathlive";
 
 // Augment the 'mathlive' module to add missing/incorrectly typed properties
 // This is the correct, type-safe way to fix issues from third-party library definitions.
@@ -69,7 +71,7 @@ const MathEditor = forwardRef<MathEditorRef, MathEditorProps>(
           virtualKeyboardMode: "onfocus",
           smartFence: true,
           smartMode: true,
-        });
+        } as Partial<MathfieldOptions>);
 
         const handleInput = (evt: Event) => {
           const target = evt.target as MathfieldElement;
