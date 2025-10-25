@@ -177,6 +177,8 @@ const api = {
     },
 
     removeQuestions: async (data: RemoveQuestionsRequest): Promise<void> => {
+      // Use DELETE with a request body to match the backend's @DeleteMapping.
+      // The `data` property in the config object is the standard way to do this with axios.
       await axiosClient.delete("/exams/remove-question", { data });
     },
 

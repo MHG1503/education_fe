@@ -1,7 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Button from "../../Button";
 import Input from "../../Input";
-import type { Exam, Question, SaveExamRequest } from "../../../types";
+import apiService from "../../../services/api";
+import type {
+  Exam,
+  Question,
+  SaveExamRequest,
+  PagedResponse,
+  Grade,
+} from "../../../types";
 
 interface ExamModalProps {
   isOpen: boolean;
@@ -9,7 +16,6 @@ interface ExamModalProps {
   onSave: (data: SaveExamRequest) => Promise<void>;
   editingExam: Exam | null;
   subjectId: number;
-  availableQuestions: Question[];
 }
 
 const ExamModal: React.FC<ExamModalProps> = ({
@@ -18,44 +24,103 @@ const ExamModal: React.FC<ExamModalProps> = ({
   onSave,
   editingExam,
   subjectId,
-  availableQuestions,
 }) => {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(45);
+  const [selectedGradeId, setSelectedGradeId] = useState<number | undefined>();
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<Set<number>>(
     new Set()
   );
+
+  // State for self-managed question list
+  const [questionsPage, setQuestionsPage] =
+    useState<PagedResponse<Question> | null>(null);
+  const [grades, setGrades] = useState<Grade[]>([]);
+  const [isQuestionsLoading, setIsQuestionsLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
   const [searchKeyword, setSearchKeyword] = useState("");
+  const [searchTimeout, setSearchTimeout] = useState<number | null>(null);
+
   const [isSaving, setIsSaving] = useState(false);
+
+  const fetchQuestions = useCallback(
+    async (page: number, keyword: string) => {
+      setIsQuestionsLoading(true);
+      try {
+        const data = await apiService.questions.getList({
+          subjectId,
+          pageNum: page - 1,
+          pageSize: 10,
+          keyword,
+        });
+        setQuestionsPage(data);
+      } catch (err) {
+        console.error("Failed to fetch questions:", err);
+      } finally {
+        setIsQuestionsLoading(false);
+      }
+    },
+    [subjectId]
+  );
+
+  const fetchGrades = useCallback(async () => {
+    try {
+      const gradeData = await apiService.grades.getList(1, 100); // Assuming max 100 grades
+      setGrades(gradeData.content);
+    } catch (err) {
+      console.error("Failed to fetch grades:", err);
+    }
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
+      // Reset state and fetch data when modal opens
       if (editingExam) {
         setTitle(editingExam.title);
         setDescription(editingExam.description);
         setDurationMinutes(editingExam.durationMinutes);
-        const initialSelectedIds = new Set(
-          editingExam.questions.map((q) => q.id)
-        );
-        setSelectedQuestionIds(initialSelectedIds);
+        setSelectedGradeId(editingExam.grade?.id);
+        setSelectedQuestionIds(new Set(editingExam.questions.map((q) => q.id)));
       } else {
         setTitle("");
         setDescription("");
         setDurationMinutes(45);
+        setSelectedGradeId(undefined);
         setSelectedQuestionIds(new Set());
       }
       setSearchKeyword("");
+      setCurrentPage(1);
+      fetchQuestions(1, "");
+      fetchGrades();
     }
-  }, [editingExam, isOpen]);
+  }, [editingExam, isOpen, fetchQuestions, fetchGrades]);
 
   useEffect(() => {
-    // Typeset MathJax when the filtered list changes
-    if (isOpen && window.MathJax?.typesetPromise) {
-      // Use a timeout to ensure the DOM has updated
-      setTimeout(() => window.MathJax.typesetPromise(), 0);
+    if (isOpen) {
+      if (searchTimeout) clearTimeout(searchTimeout);
+      const timeoutId = setTimeout(() => {
+        setCurrentPage(1);
+        fetchQuestions(1, searchKeyword);
+      }, 500);
+      setSearchTimeout(timeoutId);
     }
-  }, [isOpen, searchKeyword, availableQuestions, selectedQuestionIds]);
+    return () => {
+      if (searchTimeout) clearTimeout(searchTimeout);
+    };
+  }, [searchKeyword, isOpen, fetchQuestions]);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchQuestions(currentPage, searchKeyword);
+    }
+  }, [currentPage, isOpen, fetchQuestions, searchKeyword]);
+
+  useEffect(() => {
+    if (isOpen && window.MathJax?.typesetPromise) {
+      setTimeout(() => window.MathJax.typesetPromise(), 100);
+    }
+  }, [isOpen, questionsPage]);
 
   const handleToggleQuestion = (questionId: number) => {
     setSelectedQuestionIds((prev) => {
@@ -69,9 +134,9 @@ const ExamModal: React.FC<ExamModalProps> = ({
     });
   };
 
-  const handleSelectAll = () => {
-    const allFilteredIds = filteredQuestions.map((q) => q.id);
-    setSelectedQuestionIds(new Set(allFilteredIds));
+  const handleSelectAllOnPage = () => {
+    const pageIds = (questionsPage?.content || []).map((q) => q.id);
+    setSelectedQuestionIds((prev) => new Set([...prev, ...pageIds]));
   };
 
   const handleDeselectAll = () => {
@@ -92,6 +157,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
       durationMinutes: durationMinutes,
       subjectId: subjectId,
       questionIds: Array.from(selectedQuestionIds),
+      gradeId: selectedGradeId,
     };
 
     try {
@@ -103,13 +169,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
 
   if (!isOpen) return null;
 
-  const filteredQuestions = availableQuestions.filter((q) =>
-    // A simple way to filter without parsing HTML
-    q.content
-      .toLowerCase()
-      .replace(/<[^>]+>/g, " ")
-      .includes(searchKeyword.toLowerCase())
-  );
+  const modalQuestions = questionsPage?.content || [];
 
   return (
     <div
@@ -150,7 +210,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
           className="flex-grow grid grid-cols-1 md:grid-cols-2 gap-6 overflow-hidden"
         >
           {/* Left Column: Form */}
-          <div className="flex flex-col space-y-4">
+          <div className="flex flex-col space-y-4 overflow-y-auto pr-2">
             <Input
               id="examTitle"
               label="Tiêu đề bài thi"
@@ -166,6 +226,42 @@ const ExamModal: React.FC<ExamModalProps> = ({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Mô tả ngắn về bài thi"
             />
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                Khối lớp (tùy chọn)
+              </label>
+              {grades.length > 0 ? (
+                <div className="flex items-center space-x-3 overflow-x-auto pb-2 -mx-6 px-6">
+                  {grades.map((grade) => {
+                    const isSelected = selectedGradeId === grade.id;
+                    return (
+                      <button
+                        type="button"
+                        key={grade.id}
+                        onClick={() =>
+                          setSelectedGradeId(isSelected ? undefined : grade.id)
+                        }
+                        className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 whitespace-nowrap
+                                                    ${
+                                                      isSelected
+                                                        ? "bg-sky-600 text-white shadow"
+                                                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                                    }`}
+                      >
+                        {grade.subjectName}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500 bg-slate-100 p-3 rounded-md">
+                  Không có khối lớp nào. Vui lòng tạo khối lớp ở trang "Quản lý
+                  lớp" trước.
+                </p>
+              )}
+            </div>
+
             <Input
               id="examDuration"
               label="Thời gian làm bài (phút)"
@@ -188,15 +284,15 @@ const ExamModal: React.FC<ExamModalProps> = ({
             <div className="flex justify-between items-center mt-2 mb-2 text-sm">
               <span className="font-medium text-slate-700">
                 Đã chọn: {selectedQuestionIds.size} /{" "}
-                {availableQuestions.length}
+                {questionsPage?.totalElements || 0}
               </span>
               <div>
                 <button
                   type="button"
-                  onClick={handleSelectAll}
+                  onClick={handleSelectAllOnPage}
                   className="text-sky-600 hover:underline font-medium mr-4"
                 >
-                  Chọn tất cả
+                  Chọn tất cả (trang này)
                 </button>
                 <button
                   type="button"
@@ -207,8 +303,18 @@ const ExamModal: React.FC<ExamModalProps> = ({
                 </button>
               </div>
             </div>
-            <div className="flex-grow border rounded-md p-2 overflow-y-auto space-y-2 bg-slate-50">
-              {filteredQuestions.map((q) => (
+            <div className="flex-grow border rounded-md p-2 overflow-y-auto space-y-2 bg-slate-50 relative">
+              {isQuestionsLoading && (
+                <div className="absolute inset-0 bg-white/50 flex items-center justify-center">
+                  <p>Đang tải...</p>
+                </div>
+              )}
+              {!isQuestionsLoading && modalQuestions.length === 0 && (
+                <p className="text-center text-slate-500 py-4">
+                  Không tìm thấy câu hỏi nào.
+                </p>
+              )}
+              {modalQuestions.map((q) => (
                 <label
                   key={q.id}
                   className={`flex items-start gap-3 p-2 border rounded-md cursor-pointer transition-colors ${
@@ -230,6 +336,30 @@ const ExamModal: React.FC<ExamModalProps> = ({
                 </label>
               ))}
             </div>
+            {/* Pagination for questions */}
+            {questionsPage && questionsPage.totalPages > 1 && (
+              <div className="mt-2 flex justify-between items-center flex-shrink-0">
+                <Button
+                  onClick={() => setCurrentPage((p) => p - 1)}
+                  disabled={currentPage === 1}
+                  variant="light"
+                  size="sm"
+                >
+                  Trước
+                </Button>
+                <span className="text-sm text-slate-600">
+                  Trang {currentPage} / {questionsPage.totalPages}
+                </span>
+                <Button
+                  onClick={() => setCurrentPage((p) => p + 1)}
+                  disabled={currentPage === questionsPage.totalPages}
+                  variant="light"
+                  size="sm"
+                >
+                  Sau
+                </Button>
+              </div>
+            )}
           </div>
         </form>
         <div className="flex justify-end gap-2 pt-4 border-t flex-shrink-0">

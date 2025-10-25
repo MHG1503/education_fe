@@ -210,7 +210,6 @@ const SubjectExamsPage: React.FC = () => {
         onSave={handleSaveExam}
         editingExam={editingExam}
         subjectId={subjectId}
-        availableQuestions={questions}
       />
       <QuestionModal
         isOpen={isQuestionModalOpen}
