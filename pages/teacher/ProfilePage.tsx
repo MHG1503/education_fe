@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from "react";
 import ProfileCard from "../../components/profile/ProfileCard";
-import SecurityForm from "../../components/profile/SecurityForm";
 import Card from "../../components/Card";
-import Input from "../../components/Input";
-import Button from "../../components/Button";
 import type { UserProfile } from "../../types";
 import apiService from "../../services/api";
 
@@ -31,11 +28,6 @@ const TeacherProfilePage: React.FC = () => {
     };
     fetchProfile();
   }, []);
-
-  const handleSubmitInfo = (e: React.FormEvent) => {
-    e.preventDefault();
-    alert("Chức năng cập nhật thông tin đang được phát triển!");
-  };
 
   if (isLoading) {
     return (
@@ -68,7 +60,10 @@ const TeacherProfilePage: React.FC = () => {
           name={user.fullname || user.username}
           email={user.email}
           avatarUrl={
-            user.image || `https://i.pravatar.cc/150?u=teacher-${user.username}`
+            user.image ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(
+              user.fullname || user.username
+            )}&background=4338ca&color=fff&size=150`
           }
         />
       </div>
@@ -78,53 +73,28 @@ const TeacherProfilePage: React.FC = () => {
           <h3 className="text-xl font-bold text-slate-800 border-b pb-3 mb-4">
             Thông tin cá nhân
           </h3>
-          <form onSubmit={handleSubmitInfo} className="space-y-4">
-            <Input
-              type="text"
-              id="fullname"
-              label="Họ và tên"
-              value={user.fullname || ""}
-              readOnly
-              placeholder="Chưa cập nhật"
-            />
-            <Input
-              type="text"
-              id="username"
-              label="Tên đăng nhập"
-              value={user.username}
-              disabled
-            />
-            <Input
-              type="email"
-              id="email"
-              label="Email"
-              value={user.email}
-              disabled
-            />
-            <Input
-              type="text"
-              id="specialization"
-              label="Chuyên môn"
-              placeholder="Chưa cập nhật"
-            />
-            <Input
-              type="text"
-              id="school"
-              label="Trường công tác"
-              placeholder="Chưa cập nhật"
-            />
-            <div className="text-right">
-              <Button type="submit" size="sm">
-                Lưu thay đổi
-              </Button>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-600">
+                Họ và tên
+              </label>
+              <p className="mt-1 text-slate-900">
+                {user.fullname || "Chưa cập nhật"}
+              </p>
             </div>
-          </form>
-        </Card>
-        <Card>
-          <h3 className="text-xl font-bold text-slate-800 border-b pb-3 mb-4">
-            Bảo mật
-          </h3>
-          <SecurityForm />
+            <div>
+              <label className="block text-sm font-medium text-slate-600">
+                Tên đăng nhập
+              </label>
+              <p className="mt-1 text-slate-900">{user.username}</p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-600">
+                Email
+              </label>
+              <p className="mt-1 text-slate-900">{user.email}</p>
+            </div>
+          </div>
         </Card>
       </div>
     </div>

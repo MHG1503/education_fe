@@ -12,7 +12,7 @@ const HistoryPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [selectedResultId, setSelectedResultId] = useState<number | null>(null);
+  const [selectedResult, setSelectedResult] = useState<ExamResult | null>(null);
 
   useEffect(() => {
     const fetchHistory = async (page: number) => {
@@ -41,7 +41,8 @@ const HistoryPage: React.FC = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return "Chưa hoàn thành";
     return new Date(dateString).toLocaleDateString("vi-VN", {
       day: "2-digit",
       month: "2-digit",
@@ -118,7 +119,7 @@ const HistoryPage: React.FC = () => {
                   <Button
                     variant="light"
                     size="sm"
-                    onClick={() => setSelectedResultId(result.id)}
+                    onClick={() => setSelectedResult(result)}
                   >
                     Xem chi tiết
                   </Button>
@@ -169,10 +170,10 @@ const HistoryPage: React.FC = () => {
         {renderPagination()}
       </Card>
 
-      {selectedResultId && (
+      {selectedResult && (
         <ResultDetailModal
-          resultId={selectedResultId}
-          onClose={() => setSelectedResultId(null)}
+          examId={selectedResult.exam.id}
+          onClose={() => setSelectedResult(null)}
         />
       )}
     </>

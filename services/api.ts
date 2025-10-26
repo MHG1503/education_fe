@@ -20,9 +20,12 @@ import type {
   Grade,
   SaveGradeRequest,
   AssignSubjectToGradeRequest,
+  RemoveSubjectFromGradeRequest,
   Option,
   SaveOptionRequest,
   UserProfile,
+  EducationLevel,
+  SaveEducationLevelRequest,
 } from "../types";
 
 // Helper function to enrich question data with a 'type' property
@@ -96,36 +99,59 @@ const api = {
       );
       return res.data;
     },
+    getMyExamResultDetail: async (
+      examId: number
+    ): Promise<ExamResultDetail> => {
+      const res = await axiosClient.get(
+        `/user/my_exam_result_detail?examId=${examId}`
+      );
+      if (res.data && res.data.exam && res.data.exam.questions) {
+        res.data.exam.questions = res.data.exam.questions.map(_enrichQuestion);
+      }
+      return res.data;
+    },
   },
 
   // Exam Results
   exam_results: {
     getList: async (
       pageNum = 1,
-      pageSize = 10
+      pageSize = 10,
+      userId?: number
     ): Promise<PagedResponse<ExamResult>> => {
       const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
-      const res = await axiosClient.get(
-        `/exam_result/list?pageNum=${apiPageNum}&pageSize=${pageSize}`
-      );
+      let url = `/exam_result/list?pageNum=${apiPageNum}&pageSize=${pageSize}`;
+      if (userId) {
+        url += `&userId=${userId}`;
+      }
+      const res = await axiosClient.get(url);
       return res.data;
     },
     getListByUser: async (
+      userId: number,
       pageNum = 1,
       pageSize = 10
     ): Promise<PagedResponse<ExamResult>> => {
       const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
       const res = await axiosClient.get(
-        `/exam_result/list_by_user?pageNum=${apiPageNum}&pageSize=${pageSize}`
+        `/exam_result/list?userId=${userId}&pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
       return res.data;
     },
-    getDetail: async (id: number): Promise<ExamResultDetail> => {
-      const res = await axiosClient.get(`/exam_result/detail?id=${id}`);
+    getDetailByAdmin: async (
+      userId: number,
+      examId: number
+    ): Promise<ExamResultDetail> => {
+      const res = await axiosClient.get(
+        `/exam_result/detail_by_admin?userId=${userId}&examId=${examId}`
+      );
+      if (res.data && res.data.exam && res.data.exam.questions) {
+        res.data.exam.questions = res.data.exam.questions.map(_enrichQuestion);
+      }
       return res.data;
     },
     submitExam: async (data: SubmitExamRequest): Promise<void> => {
-      await axiosClient.post("/exam_result/submit_exam", data);
+      await axiosClient.post("/user/submit_exam", data);
     },
     delete: async (id: number): Promise<void> => {
       await axiosClient.delete(`/exam_result/delete?id=${id}`);
@@ -154,7 +180,6 @@ const api = {
       return res.data;
     },
 
-    // FIX: Added the missing getListBySubject method to fetch exams for a specific subject.
     getListBySubject: async (
       subjectId: number,
       pageNum = 1,
@@ -162,8 +187,9 @@ const api = {
     ): Promise<PagedResponse<Exam>> => {
       const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
       const res = await axiosClient.get(
-        `/exams/list_by_subject?subjectId=${subjectId}&pageNum=${apiPageNum}&pageSize=${pageSize}`
+        `/exams/list?subjectId=${subjectId}&pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
+      console.log("Dữ liệu nhận được từ API GET /exams/list:", res.data);
       return res.data;
     },
 
@@ -177,9 +203,7 @@ const api = {
     },
 
     removeQuestions: async (data: RemoveQuestionsRequest): Promise<void> => {
-      // Use DELETE with a request body to match the backend's @DeleteMapping.
-      // The `data` property in the config object is the standard way to do this with axios.
-      await axiosClient.delete("/exams/remove-question", { data });
+      await axiosClient.post("/exams/remove-question", data);
     },
 
     delete: async (id: number): Promise<void> => {
@@ -304,6 +328,30 @@ const api = {
     assignSubject: async (data: AssignSubjectToGradeRequest): Promise<void> => {
       await axiosClient.post("/grades/assign-subject", data);
     },
+    removeSubject: async (
+      data: RemoveSubjectFromGradeRequest
+    ): Promise<void> => {
+      await axiosClient.post("/grades/remove-subject", data);
+    },
+  },
+
+  // Education Levels (Teachers)
+  education_levels: {
+    getList: async (): Promise<EducationLevel[]> => {
+      const res = await axiosClient.get(`/education_level/list`);
+      return res.data;
+    },
+    getDetail: async (id: number): Promise<EducationLevel> => {
+      const res = await axiosClient.get(`/education_level/detail?id=${id}`);
+      return res.data;
+    },
+    save: async (data: SaveEducationLevelRequest): Promise<EducationLevel> => {
+      const res = await axiosClient.post("/education_level/save", data);
+      return res.data;
+    },
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/education_level/delete?id=${id}`);
+    },
   },
 
   // Options (Teachers)
@@ -322,10 +370,17 @@ const apiService = {
   auth: api.auth,
   user: api.user,
   exams: api.exams,
-  exam_results: api.exam_results,
+  exam_results: {
+    getList: api.exam_results.getList,
+    getListByUser: api.exam_results.getListByUser,
+    getDetailByAdmin: api.exam_results.getDetailByAdmin,
+    submitExam: api.exam_results.submitExam,
+    delete: api.exam_results.delete,
+  },
   subjects: api.subjects,
   questions: api.questions,
   grades: api.grades,
+  education_levels: api.education_levels,
   options: api.options,
 };
 

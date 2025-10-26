@@ -274,7 +274,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
                                                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                                                     }`}
                       >
-                        {grade.subjectName}
+                        {grade.gradeName}
                       </button>
                     );
                   })}

@@ -56,7 +56,7 @@ const GradeCard: React.FC<GradeCardProps> = ({ grade, onEdit, onDelete }) => {
         {grade.imageUrl ? (
           <img
             src={grade.imageUrl}
-            alt={grade.subjectName}
+            alt={grade.gradeName ?? "Grade Image"}
             className="w-20 h-20 object-cover rounded-full mb-4"
           />
         ) : (
@@ -77,10 +77,10 @@ const GradeCard: React.FC<GradeCardProps> = ({ grade, onEdit, onDelete }) => {
             </svg>
           </div>
         )}
-        <h3 className="text-xl font-bold text-slate-800">
-          {grade.subjectName}
-        </h3>
-        <p className="text-sm text-slate-500">Khối lớp</p>
+        <h3 className="text-xl font-bold text-slate-800">{grade.gradeName}</h3>
+        <p className="text-sm text-slate-500">
+          {grade.educationLevelName || "Chưa phân cấp"}
+        </p>
       </div>
     </Card>
   );

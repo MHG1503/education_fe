@@ -11,7 +11,7 @@ const ReportsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [selectedResultId, setSelectedResultId] = useState<number | null>(null);
+  const [selectedResult, setSelectedResult] = useState<ExamResult | null>(null);
 
   const fetchReports = useCallback(async (page: number) => {
     try {
@@ -54,7 +54,8 @@ const ReportsPage: React.FC = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return "Chưa hoàn thành";
     return new Date(dateString).toLocaleDateString("vi-VN", {
       day: "2-digit",
       month: "2-digit",
@@ -128,7 +129,6 @@ const ReportsPage: React.FC = () => {
                     {result.score} / 10
                   </span>
                 </td>
-                {/* FIX: Corrected property 'endTime' to 'finishedAt' to match the ExamResult type definition. */}
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
                   {formatDate(result.finishedAt)}
                 </td>
@@ -136,7 +136,7 @@ const ReportsPage: React.FC = () => {
                   <Button
                     variant="light"
                     size="sm"
-                    onClick={() => setSelectedResultId(result.id)}
+                    onClick={() => setSelectedResult(result)}
                   >
                     Chi tiết
                   </Button>
@@ -192,10 +192,12 @@ const ReportsPage: React.FC = () => {
         {renderContent()}
         {renderPagination()}
       </Card>
-      {selectedResultId && (
+      {selectedResult && (
         <ResultDetailModal
-          resultId={selectedResultId}
-          onClose={() => setSelectedResultId(null)}
+          isAdminView={true}
+          userId={selectedResult.user.id}
+          examId={selectedResult.exam.id}
+          onClose={() => setSelectedResult(null)}
         />
       )}
     </>

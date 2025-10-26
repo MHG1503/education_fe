@@ -1,18 +1,6 @@
 // General
 export interface PagedResponse<T> {
   content: T[];
-  pageable: {
-    pageNumber: number;
-    pageSize: number;
-    sort: {
-      empty: boolean;
-      sorted: boolean;
-      unsorted: boolean;
-    };
-    offset: number;
-    paged: boolean;
-    unpaged: boolean;
-  };
   last: boolean;
   totalPages: number;
   totalElements: number;
@@ -44,9 +32,7 @@ export interface UserProfile {
   email: string;
   fullname: string | null;
   image: string | null;
-  role: {
-    name: string; // e.g., 'ADMIN', 'USER'
-  };
+  role: Role;
 }
 
 export interface LoginRequest {
@@ -70,6 +56,20 @@ export interface RegisterResponse {
   message: string;
 }
 
+// Education Level
+export interface EducationLevel {
+  id: number;
+  code: string;
+  name: string;
+  grades?: Grade[] | null;
+}
+
+export interface SaveEducationLevelRequest {
+  id?: number | null;
+  code: string;
+  name: string;
+}
+
 // Subject
 export interface Subject {
   id: number;
@@ -86,22 +86,25 @@ export interface SaveSubjectRequest {
 // Grade
 export interface Grade {
   id: number;
-  /**
-   * Note: This property stores the name of the grade (e.g., "Khối 6", "Khối 7"),
-   * not the name of a subject. The naming is based on the backend entity.
-   */
-  subjectName: string;
+  gradeName: string | null;
+  educationLevelName: string | null;
   imageUrl?: string;
   subjects?: Subject[];
 }
 
 export interface SaveGradeRequest {
   id?: number | null;
-  subjectName: string;
+  gradeName: string;
+  educationLevelId: number;
   imageUrl?: string;
 }
 
 export interface AssignSubjectToGradeRequest {
+  gradeId: number;
+  subjectId: number;
+}
+
+export interface RemoveSubjectFromGradeRequest {
   gradeId: number;
   subjectId: number;
 }
@@ -181,7 +184,7 @@ export interface Exam {
   totalMarks?: number;
   isPublished?: boolean;
   publishedYear?: number;
-  grade?: Grade;
+  grade?: Omit<Grade, "subjects">;
 }
 
 export interface SaveExamRequest {
@@ -220,13 +223,25 @@ export interface SubmitExamRequest {
   finishedAt: string;
 }
 
+export interface ExamSummary {
+  id: number;
+  title: string;
+  description: string;
+  time?: string;
+  totalMarks?: number;
+  durationMinutes: number;
+  isPublished?: boolean;
+  gradeName: string | null;
+  subjectName: string;
+}
+
 export interface ExamResult {
   id: number;
   user: User;
-  exam: Exam;
+  exam: ExamSummary;
   score: number;
-  startedAt: string;
-  finishedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
 }
 
 export interface AnswerDetail {
@@ -240,7 +255,7 @@ export interface ExamResultDetail {
   user: User;
   exam: Exam;
   score: number;
-  startedAt: string;
-  finishedAt: string;
-  answers: AnswerDetail[];
+  startedAt: string | null;
+  finishedAt: string | null;
+  userAnswers: AnswerDetail[];
 }

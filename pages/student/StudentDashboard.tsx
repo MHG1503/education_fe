@@ -133,7 +133,8 @@ const StudentDashboard: React.FC = () => {
             <h4 className="font-bold text-slate-700">{exam.title}</h4>
             {exam.grade && (
               <span className="px-2.5 py-1 text-xs font-semibold tracking-wide bg-indigo-100 text-indigo-800 rounded-full">
-                {exam.grade.subjectName}
+                {/* FIX: The 'grade' object does not have 'subjectName'. Corrected to use 'gradeName'. */}
+                {exam.grade.gradeName}
               </span>
             )}
           </div>

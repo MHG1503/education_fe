@@ -132,8 +132,12 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const title = getTitle(location.pathname);
 
   const avatarUrl = basePath.includes("student")
-    ? `https://i.pravatar.cc/150?u=${user?.username}`
-    : `https://i.pravatar.cc/150?u=teacher-${user?.username}`;
+    ? `https://ui-avatars.com/api/?name=${encodeURIComponent(
+        user?.username || "S"
+      )}&background=0284c7&color=fff&size=150`
+    : `https://ui-avatars.com/api/?name=${encodeURIComponent(
+        user?.username || "T"
+      )}&background=4338ca&color=fff&size=150`;
 
   return (
     <div className="flex h-screen bg-slate-100">

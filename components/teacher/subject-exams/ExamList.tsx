@@ -33,7 +33,7 @@ const ExamList: React.FC<ExamListProps> = ({
                   <p className="font-semibold text-slate-700">{exam.title}</p>
                   {exam.grade && (
                     <span className="px-2 py-0.5 text-xs font-medium bg-sky-100 text-sky-800 rounded-full">
-                      {exam.grade.subjectName}
+                      {exam.grade.gradeName}
                     </span>
                   )}
                 </div>

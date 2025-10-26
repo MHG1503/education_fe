@@ -16,7 +16,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   return (
     <Card className="text-center">
       <img
-        className="w-32 h-32 rounded-full mx-auto mb-4 object-cover ring-4 ring-sky-200"
+        className="w-32 h-32 rounded-full mx-auto mb-4 object-cover ring-4 ring-sky-200 grayscale"
         src={avatarUrl}
         alt={`${name}'s Avatar`}
       />

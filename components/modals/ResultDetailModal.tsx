@@ -2,23 +2,20 @@ import React, { useState, useEffect } from "react";
 import apiService from "../../services/api";
 import type { Exam, ExamResultDetail, Option } from "../../types";
 
-// For MathJax typesetting
-declare global {
-  interface MathJaxStatic {
-    typesetPromise?: (elements?: Element[] | null) => Promise<void>;
-  }
-  interface Window {
-    MathJax?: MathJaxStatic;
-  }
-}
+// FIX: Removed redundant and conflicting MathJax type declaration.
+// The correct global types are already defined in `math.jax.d.ts`.
 
 interface ResultDetailModalProps {
-  resultId: number;
+  examId: number;
+  userId?: number;
+  isAdminView?: boolean;
   onClose: () => void;
 }
 
 const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
-  resultId,
+  examId,
+  userId,
+  isAdminView = false,
   onClose,
 }) => {
   const [details, setDetails] = useState<{
@@ -33,9 +30,18 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
       try {
         setIsLoading(true);
         document.body.style.overflow = "hidden"; // Prevent background scrolling
-        const resultData = await apiService.exam_results.getDetail(resultId);
-        const examData = await apiService.exams.getDetail(resultData.exam.id);
-        setDetails({ result: resultData, exam: examData });
+
+        let resultData: ExamResultDetail;
+        if (isAdminView && userId) {
+          resultData = await apiService.exam_results.getDetailByAdmin(
+            userId,
+            examId
+          );
+        } else {
+          resultData = await apiService.user.getMyExamResultDetail(examId);
+        }
+
+        setDetails({ result: resultData, exam: resultData.exam });
         setError(null);
       } catch (err) {
         if (err instanceof Error) {
@@ -52,7 +58,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
     return () => {
       document.body.style.overflow = "auto"; // Restore scrolling on unmount
     };
-  }, [resultId]);
+  }, [examId, userId, isAdminView]);
 
   useEffect(() => {
     if (details && !isLoading && window.MathJax?.typesetPromise) {
@@ -61,7 +67,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
   }, [details, isLoading]);
 
   const getOptionClass = (option: Option, questionId: number): string => {
-    const userAnswer = details?.result.answers.find(
+    const userAnswer = details?.result.userAnswers.find(
       (a) => a.questionId === questionId
     );
     const isSelected =

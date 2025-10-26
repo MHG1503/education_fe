@@ -1,24 +1,30 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Card from "../../components/Card";
 import apiService from "../../services/api";
-import type { Grade, SaveGradeRequest } from "../../types";
+import type { Grade, SaveGradeRequest, EducationLevel } from "../../types";
 import GradeCard from "../../components/teacher/GradeCard";
 import GradeModal from "../../components/teacher/GradeModal";
 
 const ClassesPage: React.FC = () => {
   const [grades, setGrades] = useState<Grade[]>([]);
+  const [educationLevels, setEducationLevels] = useState<EducationLevel[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [isGradeModalOpen, setIsGradeModalOpen] = useState(false);
   const [editingGrade, setEditingGrade] = useState<Grade | null>(null);
 
-  const fetchGrades = useCallback(async () => {
+  const fetchData = useCallback(async () => {
     try {
       setIsLoading(true);
-      // Fetch a large number to get all grades, assuming not too many
-      const response = await apiService.grades.getList(1, 100);
-      setGrades(response.content);
+      // Fetch both grades and education levels concurrently
+      const [gradesResponse, edLevelsData] = await Promise.all([
+        apiService.grades.getList(1, 100),
+        apiService.education_levels.getList(),
+      ]);
+
+      setGrades(gradesResponse.content);
+      setEducationLevels(edLevelsData);
       setError(null);
     } catch (err) {
       if (err instanceof Error) {
@@ -32,8 +38,8 @@ const ClassesPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    fetchGrades();
-  }, [fetchGrades]);
+    fetchData();
+  }, [fetchData]);
 
   const handleOpenCreateModal = () => {
     setEditingGrade(null);
@@ -53,7 +59,7 @@ const ClassesPage: React.FC = () => {
     ) {
       try {
         await apiService.grades.delete(gradeId);
-        await fetchGrades();
+        await fetchData();
         alert("Xóa khối lớp thành công!");
       } catch (err) {
         if (err instanceof Error) {
@@ -67,7 +73,7 @@ const ClassesPage: React.FC = () => {
     try {
       await apiService.grades.save(data);
       setIsGradeModalOpen(false);
-      await fetchGrades();
+      await fetchData();
       alert(
         editingGrade
           ? "Cập nhật khối lớp thành công!"
@@ -130,6 +136,7 @@ const ClassesPage: React.FC = () => {
         onClose={() => setIsGradeModalOpen(false)}
         onSave={handleSaveGrade}
         editingGrade={editingGrade}
+        educationLevels={educationLevels}
       />
     </div>
   );

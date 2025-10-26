@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from "react";
 import Button from "../Button";
 import Input from "../Input";
-import type { Grade, SaveGradeRequest } from "../../types";
+import type { Grade, SaveGradeRequest, EducationLevel } from "../../types";
 
 interface GradeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (data: SaveGradeRequest) => Promise<void>;
   editingGrade: Grade | null;
+  educationLevels: EducationLevel[];
 }
 
 const GradeModal: React.FC<GradeModalProps> = ({
@@ -15,36 +16,49 @@ const GradeModal: React.FC<GradeModalProps> = ({
   onClose,
   onSave,
   editingGrade,
+  educationLevels,
 }) => {
-  const [formData, setFormData] = useState({ name: "", imageUrl: "" });
+  const [formData, setFormData] = useState({ gradeName: "", imageUrl: "" });
+  const [educationLevelId, setEducationLevelId] = useState<number | "">("");
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (editingGrade) {
-      // Backend DTO uses 'subjectName' for grade name
-      setFormData({
-        name: editingGrade.subjectName,
-        imageUrl: editingGrade.imageUrl || "",
-      });
-    } else {
-      setFormData({ name: "", imageUrl: "" });
+    if (isOpen) {
+      if (editingGrade) {
+        setFormData({
+          gradeName: editingGrade.gradeName || "",
+          imageUrl: editingGrade.imageUrl || "",
+        });
+        const level = educationLevels.find(
+          (l) => l.name === editingGrade.educationLevelName
+        );
+        setEducationLevelId(level ? level.id : "");
+      } else {
+        setFormData({ gradeName: "", imageUrl: "" });
+        setEducationLevelId("");
+      }
     }
-  }, [editingGrade, isOpen]);
+  }, [editingGrade, isOpen, educationLevels]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedName = formData.name.trim();
+    const trimmedName = formData.gradeName.trim();
 
     if (!trimmedName) {
       alert("Vui lòng điền tên khối lớp.");
       return;
     }
+    if (!educationLevelId) {
+      alert("Vui lòng chọn cấp học.");
+      return;
+    }
+
     setIsSaving(true);
 
     const dataToSave: SaveGradeRequest = {
       id: editingGrade?.id || null,
-      // Map UI 'name' to backend 'subjectName'
-      subjectName: trimmedName,
+      gradeName: trimmedName,
+      educationLevelId: Number(educationLevelId),
       imageUrl: formData.imageUrl.trim() || undefined,
     };
 
@@ -93,11 +107,37 @@ const GradeModal: React.FC<GradeModalProps> = ({
           </button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label
+              htmlFor="educationLevel"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Cấp học
+            </label>
+            <select
+              id="educationLevel"
+              value={educationLevelId}
+              onChange={(e) => setEducationLevelId(Number(e.target.value))}
+              required
+              className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-sky-500 focus:border-sky-500 sm:text-sm rounded-md"
+            >
+              <option value="" disabled>
+                -- Chọn cấp học --
+              </option>
+              {educationLevels.map((level) => (
+                <option key={level.id} value={level.id}>
+                  {level.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <Input
             id="gradeName"
             label="Tên khối lớp"
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            value={formData.gradeName}
+            onChange={(e) =>
+              setFormData({ ...formData, gradeName: e.target.value })
+            }
             required
             placeholder="Ví dụ: Khối 6"
           />

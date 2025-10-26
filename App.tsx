@@ -16,6 +16,7 @@ import ClassesPage from "./pages/teacher/ClassesPage";
 import ExamsPage from "./pages/teacher/ExamsPage";
 import ReportsPage from "./pages/teacher/ReportsPage";
 import SubjectExamsPage from "./pages/teacher/SubjectExamsPage";
+import EducationLevelsPage from "./pages/teacher/EducationLevelsPage";
 
 function App() {
   return (
@@ -39,6 +40,7 @@ function App() {
         <Route path="/teacher" element={<TeacherLayout />}>
           <Route index element={<TeacherDashboard />} />
           <Route path="profile" element={<TeacherProfilePage />} />
+          <Route path="education-levels" element={<EducationLevelsPage />} />
           <Route path="classes" element={<ClassesPage />} />
           <Route path="exams">
             <Route index element={<ExamsPage />} />
