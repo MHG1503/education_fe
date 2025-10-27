@@ -64,7 +64,7 @@ const GradeModal: React.FC<GradeModalProps> = ({
 
     try {
       await onSave(dataToSave);
-    } catch (error) {
+    } catch {
       // Error is handled by parent, this just stops the loading state
     } finally {
       setIsSaving(false);

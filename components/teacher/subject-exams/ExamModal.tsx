@@ -134,7 +134,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
 
   useEffect(() => {
     if (isOpen && window.MathJax?.typesetPromise) {
-      setTimeout(() => window.MathJax.typesetPromise(), 100);
+      setTimeout(() => window.MathJax?.typesetPromise(), 100);
     }
   }, [isOpen, questionsPage]);
 
