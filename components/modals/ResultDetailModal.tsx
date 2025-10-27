@@ -171,7 +171,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
                       if (isSelectedByUser) {
                         badge = (
                           <span
-                            className={`ml-4 flex-shrink-0 text-xs font-bold px-2.5 py-1 rounded-full ${
+                            className={`ml-4 shrink-0 text-xs font-bold px-2.5 py-1 rounded-full ${
                               opt.isCorrect
                                 ? "bg-green-200 text-green-800"
                                 : "bg-red-200 text-red-800"
@@ -182,7 +182,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
                         );
                       } else if (opt.isCorrect && userMadeIncorrectChoice) {
                         badge = (
-                          <span className="ml-4 flex-shrink-0 text-xs font-bold px-2.5 py-1 rounded-full bg-green-200 text-green-800">
+                          <span className="ml-4 shrink-0 text-xs font-bold px-2.5 py-1 rounded-full bg-green-200 text-green-800">
                             Đáp án đúng
                           </span>
                         );

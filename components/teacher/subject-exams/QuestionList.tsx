@@ -92,7 +92,7 @@ const QuestionList: React.FC<QuestionListProps> = ({
                   )
                 }
               >
-                <div className="flex-shrink-0 pt-1">
+                <div className="shrink-0 pt-1">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     className={`h-5 w-5 text-slate-400 transition-transform duration-300 ${
@@ -115,7 +115,7 @@ const QuestionList: React.FC<QuestionListProps> = ({
                   dangerouslySetInnerHTML={{ __html: q.content }}
                 />
                 <div
-                  className="flex items-center gap-2 ml-4 flex-shrink-0"
+                  className="flex items-center gap-2 ml-4 shrink-0"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <button
@@ -182,7 +182,7 @@ const QuestionList: React.FC<QuestionListProps> = ({
                         {opt.isCorrect ? (
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
-                            className="h-5 w-5 text-green-600 mr-2 flex-shrink-0"
+                            className="h-5 w-5 text-green-600 mr-2 shrink-0"
                             viewBox="0 0 20 20"
                             fill="currentColor"
                           >
@@ -195,7 +195,7 @@ const QuestionList: React.FC<QuestionListProps> = ({
                         ) : (
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
-                            className="h-5 w-5 text-slate-400 mr-2 flex-shrink-0"
+                            className="h-5 w-5 text-slate-400 mr-2 shrink-0"
                             viewBox="0 0 20 20"
                             fill="currentColor"
                           >

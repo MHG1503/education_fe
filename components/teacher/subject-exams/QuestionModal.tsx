@@ -218,7 +218,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header - Fixed */}
-          <div className="flex justify-between items-center border-b px-6 py-4 flex-shrink-0">
+          <div className="flex justify-between items-center border-b px-6 py-4 shrink-0">
             <h3 className="text-xl font-bold text-slate-800">
               {editingQuestionId ? "Cập nhật câu hỏi" : "Tạo câu hỏi mới"}
             </h3>
@@ -267,7 +267,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
                       variant="light"
                       size="sm"
                       onClick={() => handleOpenMathModal({ type: "content" })}
-                      className="!py-1 !px-2 text-xs"
+                      className="py-1! px-2! text-xs"
                     >
                       Chèn công thức
                     </Button>

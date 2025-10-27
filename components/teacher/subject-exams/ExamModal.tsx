@@ -205,7 +205,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
         className="bg-white p-6 rounded-lg shadow-xl w-full max-w-4xl h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between items-center border-b pb-3 mb-4 flex-shrink-0">
+        <div className="flex justify-between items-center border-b pb-3 mb-4 shrink-0">
           <h3 className="text-xl font-bold text-slate-800">
             {editingExam ? "Cập nhật bài thi" : "Tạo bài thi mới"}
           </h3>
@@ -232,7 +232,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
         <form
           id="exam-modal-form"
           onSubmit={handleSubmit}
-          className="flex-grow grid grid-cols-1 md:grid-cols-2 gap-6 overflow-hidden"
+          className="grow grid grid-cols-1 md:grid-cols-2 gap-6 overflow-hidden"
         >
           {/* Left Column: Form */}
           <div className="flex flex-col space-y-4 overflow-y-auto pr-2">
@@ -326,7 +326,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
                   onClick={() => setIsPublished(!isPublished)}
                   className={`${
                     isPublished ? "bg-sky-600" : "bg-slate-200"
-                  } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2`}
+                  } relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2`}
                   role="switch"
                   aria-checked={isPublished}
                 >
@@ -381,7 +381,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
                 </button>
               </div>
             </div>
-            <div className="flex-grow border rounded-md p-2 overflow-y-auto space-y-2 bg-slate-50 relative">
+            <div className="grow border rounded-md p-2 overflow-y-auto space-y-2 bg-slate-50 relative">
               {isQuestionsLoading && (
                 <div className="absolute inset-0 bg-white/50 flex items-center justify-center">
                   <p>Đang tải...</p>
@@ -403,7 +403,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
                 >
                   <input
                     type="checkbox"
-                    className="h-5 w-5 mt-1 text-sky-600 rounded flex-shrink-0"
+                    className="h-5 w-5 mt-1 text-sky-600 rounded shrink-0"
                     checked={selectedQuestionIds.has(q.id)}
                     onChange={() => handleToggleQuestion(q.id)}
                   />
@@ -416,7 +416,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
             </div>
             {/* Pagination for questions */}
             {questionsPage && questionsPage.totalPages > 1 && (
-              <div className="mt-2 flex justify-between items-center flex-shrink-0">
+              <div className="mt-2 flex justify-between items-center shrink-0">
                 <Button
                   onClick={() => setCurrentPage((p) => p - 1)}
                   disabled={currentPage === 1}
@@ -440,7 +440,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
             )}
           </div>
         </form>
-        <div className="flex justify-end gap-2 pt-4 border-t flex-shrink-0">
+        <div className="flex justify-end gap-2 pt-4 border-t shrink-0">
           <Button
             type="button"
             variant="light"
