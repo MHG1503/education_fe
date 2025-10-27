@@ -29,7 +29,7 @@ const LandingPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="bg-gradient-to-b from-sky-100 to-white text-gray-800">
+    <div className="bg-linear-to-b from-sky-100 to-white text-gray-800">
       <Header />
 
       <main>
@@ -158,7 +158,7 @@ const LandingPage: React.FC = () => {
               {/* Tự học Card */}
               <div className="bg-white p-8 rounded-xl shadow-md border border-gray-100 h-full scroll-fade-in transition-delay-200">
                 <div className="flex items-center space-x-4 mb-6">
-                  <div className="flex-shrink-0 w-12 h-12 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
+                  <div className="shrink-0 w-12 h-12 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       className="h-7 w-7"
@@ -194,7 +194,7 @@ const LandingPage: React.FC = () => {
               {/* Luyện tập Card */}
               <div className="bg-white p-8 rounded-xl shadow-md border border-gray-100 h-full scroll-fade-in transition-delay-400">
                 <div className="flex items-center space-x-4 mb-6">
-                  <div className="flex-shrink-0 w-12 h-12 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
+                  <div className="shrink-0 w-12 h-12 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       className="h-7 w-7"
@@ -235,7 +235,7 @@ const LandingPage: React.FC = () => {
                 style={{ transitionDelay: "600ms" }}
               >
                 <div className="flex items-center space-x-4 mb-6">
-                  <div className="flex-shrink-0 w-12 h-12 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
+                  <div className="shrink-0 w-12 h-12 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       className="h-7 w-7"
@@ -426,7 +426,7 @@ const LandingPage: React.FC = () => {
                 </p>
                 <div className="space-y-6">
                   <div className="flex items-start space-x-4 scroll-fade-in transition-delay-200">
-                    <div className="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-sky-100 text-sky-600">
+                    <div className="shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-sky-100 text-sky-600">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         className="h-6 w-6"
@@ -454,7 +454,7 @@ const LandingPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-start space-x-4 scroll-fade-in transition-delay-400">
-                    <div className="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-sky-100 text-sky-600">
+                    <div className="shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-sky-100 text-sky-600">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         className="h-6 w-6"

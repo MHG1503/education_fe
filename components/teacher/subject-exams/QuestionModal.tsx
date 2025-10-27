@@ -22,7 +22,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
 }) => {
   const [content, setContent] = useState("");
   const [type, setType] = useState<QuestionType>("SINGLE_CHOICE");
-  const [level, setLevel] = useState("Dễ");
+  const [level, setLevel] = useState("easy"); // Changed to English value
   const [mark, setMark] = useState(1);
   const [options, setOptions] = useState<Option[]>([
     { content: "", isCorrect: true },
@@ -48,10 +48,21 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const optionRefs = useRef<(HTMLTextAreaElement | null)[]>([]);
 
+  // Helper to map level from API (potentially Vietnamese) to state value (English)
+  const levelApiToState = (apiLevel?: string): string => {
+    if (!apiLevel) return "easy";
+    const mapping: { [key: string]: string } = {
+      Dễ: "easy",
+      "Trung bình": "medium",
+      Khó: "hard",
+    };
+    return mapping[apiLevel] || apiLevel; // Return mapped value or original if already English
+  };
+
   const resetState = useCallback(() => {
     setContent("");
     setType("SINGLE_CHOICE");
-    setLevel("Dễ");
+    setLevel("easy"); // Changed to English value
     setMark(1);
     setOptions([
       { content: "", isCorrect: true },
@@ -70,7 +81,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
           setContent(data.content);
           setType(data.type);
           setOptions(data.options);
-          setLevel(data.level || "Dễ");
+          setLevel(levelApiToState(data.level)); // Use mapping function
           setMark(data.mark || 1);
         })
         .catch((err) => alert(`Lỗi tải câu hỏi: ${err.message}`))
@@ -315,9 +326,9 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
                       onChange={(e) => setLevel(e.target.value)}
                       className="block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-sm bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
                     >
-                      <option value="Dễ">Dễ</option>
-                      <option value="Trung bình">Trung bình</option>
-                      <option value="Khó">Khó</option>
+                      <option value="easy">Dễ</option>
+                      <option value="medium">Trung bình</option>
+                      <option value="hard">Khó</option>
                     </select>
                   </div>
 
@@ -344,7 +355,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
                         name="correctOption"
                         checked={opt.isCorrect}
                         onChange={() => handleCorrectChange(index)}
-                        className="h-5 w-5 mt-2.5 text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer flex-shrink-0"
+                        className="h-5 w-5 mt-2.5 text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer shrink-0"
                       />
                       <div className="flex-1">
                         <div className="flex justify-end mb-1">
@@ -356,7 +367,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
                             onClick={() =>
                               handleOpenMathModal({ type: "option", index })
                             }
-                            className="!py-1 !px-2 text-xs"
+                            className="py-1! px-2! text-xs"
                           >
                             Chèn công thức
                           </Button>
@@ -412,7 +423,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
               </div>
 
               {/* Footer - Fixed */}
-              <div className="flex justify-end gap-3 px-6 py-4 border-t bg-slate-50 flex-shrink-0">
+              <div className="flex justify-end gap-3 px-6 py-4 border-t bg-slate-50 shrink-0">
                 <Button
                   type="button"
                   variant="light"
