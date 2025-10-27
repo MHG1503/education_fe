@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from "react";
 import apiService from "../../services/api";
-import type { Exam, ExamResultDetail, Option } from "../../types";
-
-// FIX: Removed redundant and conflicting MathJax type declaration.
-// The correct global types are already defined in `math.jax.d.ts`.
+import type { ExamResultDetail, Option } from "../../types";
 
 interface ResultDetailModalProps {
   examId: number;
@@ -18,10 +15,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
   isAdminView = false,
   onClose,
 }) => {
-  const [details, setDetails] = useState<{
-    result: ExamResultDetail;
-    exam: Exam;
-  } | null>(null);
+  const [details, setDetails] = useState<ExamResultDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +35,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
           resultData = await apiService.user.getMyExamResultDetail(examId);
         }
 
-        setDetails({ result: resultData, exam: resultData.exam });
+        setDetails(resultData);
         setError(null);
       } catch (err) {
         if (err instanceof Error) {
@@ -67,7 +61,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
   }, [details, isLoading]);
 
   const getOptionClass = (option: Option, questionId: number): string => {
-    const userAnswer = details?.result.userAnswers.find(
+    const userAnswer = details?.userAnswers.find(
       (a) => a.questionId === questionId
     );
     const isSelected =
@@ -88,7 +82,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-3xl relative"
+        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-between items-center border-b pb-3 mb-4">
@@ -119,51 +113,101 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
           <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-2">
             <div className="flex justify-between items-center bg-slate-50 p-3 rounded-md">
               <div>
-                <h4 className="font-bold text-lg">{details.exam.title}</h4>
+                <h4 className="font-bold text-lg">
+                  {details.exam?.title || "Không có tiêu đề"}
+                </h4>
                 <p className="text-sm text-slate-600">
-                  Học sinh: {details.result.user.username}
+                  Học sinh: {details.user.username}
                 </p>
               </div>
               <p className="font-bold text-xl text-sky-600">
-                Điểm: {details.result.score}/10
+                Điểm: {details.score}/10
               </p>
             </div>
 
-            {details.exam.questions.map((q, index) => (
-              <div key={q.id} className="border-t pt-4">
-                <p className="font-semibold text-slate-800 mb-2">
-                  Câu {index + 1}:
-                </p>
-                {q.imageUrl && (
-                  <div className="mb-3">
-                    <img
-                      src={q.imageUrl}
-                      alt="Hình ảnh minh họa"
-                      className="max-w-full md:max-w-md mx-auto rounded-lg"
-                    />
-                  </div>
-                )}
-                <div
-                  className="text-slate-800 mb-3"
-                  dangerouslySetInnerHTML={{ __html: q.content }}
-                ></div>
-                <div className="space-y-2">
-                  {q.options.map((opt) => (
-                    <div
-                      key={opt.id}
-                      className={`p-3 border rounded-md text-sm ${getOptionClass(
-                        opt,
-                        q.id
-                      )}`}
-                    >
-                      <span
-                        dangerouslySetInnerHTML={{ __html: opt.content }}
-                      ></span>
+            {details.exam?.questions.map((q, index) => {
+              const userAnswer = details.userAnswers.find(
+                (a) => a.questionId === q.id
+              );
+
+              const correctOptionIds = new Set(
+                q.options.filter((opt) => opt.isCorrect).map((opt) => opt.id)
+              );
+              const selectedOptionIds = new Set(
+                userAnswer?.selectedOptions || []
+              );
+
+              const isAnswerActuallyCorrect =
+                correctOptionIds.size === selectedOptionIds.size &&
+                [...correctOptionIds].every((id) => selectedOptionIds.has(id!));
+
+              const userMadeIncorrectChoice =
+                userAnswer && !isAnswerActuallyCorrect;
+
+              return (
+                <div key={q.id} className="border-t pt-4">
+                  <p className="font-semibold text-slate-800 mb-2">
+                    Câu {index + 1}:
+                  </p>
+                  {q.imageUrl && (
+                    <div className="mb-3">
+                      <img
+                        src={q.imageUrl}
+                        alt="Hình ảnh minh họa"
+                        className="max-w-full md:max-w-md mx-auto rounded-lg"
+                      />
                     </div>
-                  ))}
+                  )}
+                  <div
+                    className="text-slate-800 mb-3"
+                    dangerouslySetInnerHTML={{ __html: q.content }}
+                  ></div>
+                  <div className="space-y-2">
+                    {q.options.map((opt) => {
+                      const isSelectedByUser =
+                        userAnswer?.selectedOptions.includes(opt.id!) ?? false;
+
+                      let badge = null;
+                      if (isSelectedByUser) {
+                        badge = (
+                          <span
+                            className={`ml-4 flex-shrink-0 text-xs font-bold px-2.5 py-1 rounded-full ${
+                              opt.isCorrect
+                                ? "bg-green-200 text-green-800"
+                                : "bg-red-200 text-red-800"
+                            }`}
+                          >
+                            Lựa chọn của bạn
+                          </span>
+                        );
+                      } else if (opt.isCorrect && userMadeIncorrectChoice) {
+                        badge = (
+                          <span className="ml-4 flex-shrink-0 text-xs font-bold px-2.5 py-1 rounded-full bg-green-200 text-green-800">
+                            Đáp án đúng
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={opt.id}
+                          className={`p-3 border rounded-md text-sm flex justify-between items-center ${getOptionClass(
+                            opt,
+                            q.id
+                          )}`}
+                        >
+                          <span
+                            className="flex-1"
+                            dangerouslySetInnerHTML={{ __html: opt.content }}
+                          ></span>
+                          {badge}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

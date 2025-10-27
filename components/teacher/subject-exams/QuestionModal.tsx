@@ -214,7 +214,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
         onClick={onClose}
       >
         <div
-          className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col relative"
+          className="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col relative"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header - Fixed */}

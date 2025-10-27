@@ -1,19 +1,9 @@
 // General
 export interface PagedResponse<T> {
   content: T[];
-  last: boolean;
   totalPages: number;
+  currentPage: number;
   totalElements: number;
-  size: number;
-  number: number;
-  sort: {
-    empty: boolean;
-    sorted: boolean;
-    unsorted: boolean;
-  };
-  first: boolean;
-  numberOfElements: number;
-  empty: boolean;
 }
 
 // User & Auth

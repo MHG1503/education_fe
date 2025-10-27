@@ -110,6 +110,31 @@ const api = {
       }
       return res.data;
     },
+    getList: async (params: {
+      pageNum?: number;
+      pageSize?: number;
+      id?: string | number;
+      fullname?: string;
+      username?: string;
+      email?: string;
+    }): Promise<PagedResponse<UserProfile>> => {
+      const queryParams = new URLSearchParams();
+      const pageNum =
+        params.pageNum !== undefined
+          ? params.pageNum > 0
+            ? params.pageNum - 1
+            : 0
+          : 0;
+      queryParams.append("pageNum", String(pageNum));
+      queryParams.append("pageSize", String(params.pageSize || 10));
+      if (params.id) queryParams.append("id", String(params.id));
+      if (params.fullname) queryParams.append("fullname", params.fullname);
+      if (params.username) queryParams.append("username", params.username);
+      if (params.email) queryParams.append("email", params.email);
+
+      const res = await axiosClient.get(`/user/list?${queryParams.toString()}`);
+      return res.data;
+    },
   },
 
   // Exam Results
@@ -368,7 +393,9 @@ const api = {
 
 const apiService = {
   auth: api.auth,
-  user: api.user,
+  user: {
+    ...api.user,
+  },
   exams: api.exams,
   exam_results: {
     getList: api.exam_results.getList,

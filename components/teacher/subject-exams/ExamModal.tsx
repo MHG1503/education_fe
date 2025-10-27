@@ -202,7 +202,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-5xl h-[90vh] flex flex-col"
+        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-4xl h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-between items-center border-b pb-3 mb-4 flex-shrink-0">

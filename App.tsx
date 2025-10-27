@@ -17,6 +17,9 @@ import ExamsPage from "./pages/teacher/ExamsPage";
 import ReportsPage from "./pages/teacher/ReportsPage";
 import SubjectExamsPage from "./pages/teacher/SubjectExamsPage";
 import EducationLevelsPage from "./pages/teacher/EducationLevelsPage";
+import UsersPage from "./pages/teacher/UsersPage";
+import UserDetailPage from "./pages/teacher/UserDetailPage";
+import CreateExamPage from "./pages/teacher/CreateExamPage";
 
 function App() {
   return (
@@ -44,9 +47,12 @@ function App() {
           <Route path="classes" element={<ClassesPage />} />
           <Route path="exams">
             <Route index element={<ExamsPage />} />
+            <Route path="create" element={<CreateExamPage />} />
             <Route path=":id" element={<SubjectExamsPage />} />
           </Route>
           <Route path="reports" element={<ReportsPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="users/:userId" element={<UserDetailPage />} />
         </Route>
       </Routes>
     </HashRouter>

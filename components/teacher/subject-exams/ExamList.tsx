@@ -4,14 +4,12 @@ import type { Exam } from "../../../types";
 
 interface ExamListProps {
   exams: Exam[];
-  onCreateExam: () => void;
   onEditExam: (exam: Exam) => void;
   onDeleteExam: (examId: number) => void;
 }
 
 const ExamList: React.FC<ExamListProps> = ({
   exams,
-  onCreateExam,
   onEditExam,
   onDeleteExam,
 }) => {
@@ -19,7 +17,6 @@ const ExamList: React.FC<ExamListProps> = ({
     <div>
       <div className="flex justify-between items-center mb-4">
         <h3 className="text-xl font-bold text-slate-800">Danh sách bài thi</h3>
-        <Button onClick={onCreateExam}>Tạo bài thi mới</Button>
       </div>
       {exams.length > 0 ? (
         <ul className="space-y-2">

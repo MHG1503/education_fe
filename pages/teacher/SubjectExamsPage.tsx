@@ -2,17 +2,9 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import Card from "../../components/Card";
 import apiService from "../../services/api";
-import type {
-  Subject,
-  Exam,
-  Question,
-  SaveExamRequest,
-  PagedResponse,
-} from "../../types";
+import type { Subject, Question, PagedResponse } from "../../types";
 
-import ExamList from "../../components/teacher/subject-exams/ExamList";
 import QuestionList from "../../components/teacher/subject-exams/QuestionList";
-import ExamModal from "../../components/teacher/subject-exams/ExamModal";
 import QuestionModal from "../../components/teacher/subject-exams/QuestionModal";
 import ImportQuestionsModal from "../../components/teacher/subject-exams/ImportQuestionsModal";
 import Button from "../../components/Button";
@@ -22,7 +14,6 @@ const SubjectExamsPage: React.FC = () => {
   const subjectId = Number(id);
 
   const [subject, setSubject] = useState<Subject | null>(null);
-  const [exams, setExams] = useState<Exam[]>([]);
   const [questionsPage, setQuestionsPage] =
     useState<PagedResponse<Question> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -30,8 +21,6 @@ const SubjectExamsPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Modal states
-  const [isExamModalOpen, setIsExamModalOpen] = useState(false);
-  const [editingExam, setEditingExam] = useState<Exam | null>(null);
   const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
   const [editingQuestionId, setEditingQuestionId] = useState<number | null>(
     null
@@ -48,9 +37,8 @@ const SubjectExamsPage: React.FC = () => {
     }
     try {
       setIsLoading(true);
-      const [subjectData, examsData, questionsData] = await Promise.all([
+      const [subjectData, questionsData] = await Promise.all([
         apiService.subjects.getDetail(subjectId),
-        apiService.exams.getListBySubject(subjectId, 1, 100),
         apiService.questions.getList({
           subjectId,
           pageNum: currentPage - 1,
@@ -59,7 +47,6 @@ const SubjectExamsPage: React.FC = () => {
         }),
       ]);
       setSubject(subjectData);
-      setExams(examsData?.content || []);
       setQuestionsPage(questionsData);
     } catch (err) {
       if (err instanceof Error) setError(err.message);
@@ -71,37 +58,6 @@ const SubjectExamsPage: React.FC = () => {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-
-  // Exam handlers
-  const handleSaveExam = async (data: SaveExamRequest) => {
-    try {
-      await apiService.exams.save(data);
-      alert("Lưu bài thi thành công!");
-      setIsExamModalOpen(false);
-      fetchData();
-    } catch (err) {
-      if (err instanceof Error) alert(`Lỗi: ${err.message}`);
-      throw err;
-    }
-  };
-  const handleDeleteExam = async (examId: number) => {
-    if (window.confirm("Bạn có chắc muốn xóa bài thi này?")) {
-      await apiService.exams.delete(examId);
-      fetchData();
-    }
-  };
-
-  const handleEditExam = async (exam: Exam) => {
-    try {
-      // Fetch full details to ensure we have the latest question list
-      const detailedExam = await apiService.exams.getDetail(exam.id);
-      setEditingExam(detailedExam);
-      setIsExamModalOpen(true);
-    } catch (err) {
-      if (err instanceof Error)
-        alert(`Lỗi khi tải chi tiết bài thi: ${err.message}`);
-    }
-  };
 
   // Question handlers
   const handleSaveQuestion = () => {
@@ -158,59 +114,37 @@ const SubjectExamsPage: React.FC = () => {
     <div className="space-y-6">
       <nav className="text-sm text-slate-500">
         <Link to="/teacher/exams" className="hover:underline">
-          Ngân hàng đề
+          Ngân hàng câu hỏi
         </Link>{" "}
         &gt; <span>{subject?.subjectName}</span>
       </nav>
       <h2 className="text-3xl font-bold text-slate-800">
-        Quản lý môn: {subject?.subjectName}
+        Ngân hàng câu hỏi: {subject?.subjectName}
       </h2>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <div className="lg:col-span-1 space-y-6">
-          <Card>
-            <ExamList
-              exams={exams}
-              onCreateExam={() => {
-                setEditingExam(null);
-                setIsExamModalOpen(true);
-              }}
-              onEditExam={handleEditExam}
-              onDeleteExam={handleDeleteExam}
-            />
-          </Card>
-        </div>
-        <div className="lg:col-span-2">
-          <Card>
-            <QuestionList
-              questions={questions}
-              totalQuestions={questionsPage?.totalElements || 0}
-              searchKeyword={searchKeyword}
-              onSearchChange={setSearchKeyword}
-              onOpenImportModal={() => setIsImportModalOpen(true)}
-              onOpenCreateModal={() => {
-                setEditingQuestionId(null);
-                setIsQuestionModalOpen(true);
-              }}
-              onEditQuestion={(id) => {
-                setEditingQuestionId(id);
-                setIsQuestionModalOpen(true);
-              }}
-              onDeleteQuestion={handleDeleteQuestion}
-            />
-            {renderPagination()}
-          </Card>
-        </div>
+      <div>
+        <Card>
+          <QuestionList
+            questions={questions}
+            totalQuestions={questionsPage?.totalElements || 0}
+            searchKeyword={searchKeyword}
+            onSearchChange={setSearchKeyword}
+            onOpenImportModal={() => setIsImportModalOpen(true)}
+            onOpenCreateModal={() => {
+              setEditingQuestionId(null);
+              setIsQuestionModalOpen(true);
+            }}
+            onEditQuestion={(id) => {
+              setEditingQuestionId(id);
+              setIsQuestionModalOpen(true);
+            }}
+            onDeleteQuestion={handleDeleteQuestion}
+          />
+          {renderPagination()}
+        </Card>
       </div>
 
       {/* Modals */}
-      <ExamModal
-        isOpen={isExamModalOpen}
-        onClose={() => setIsExamModalOpen(false)}
-        onSave={handleSaveExam}
-        editingExam={editingExam}
-        subjectId={subjectId}
-      />
       <QuestionModal
         isOpen={isQuestionModalOpen}
         onClose={() => setIsQuestionModalOpen(false)}

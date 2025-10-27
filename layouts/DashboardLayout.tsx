@@ -113,17 +113,21 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   };
 
   const getTitle = (pathname: string): string => {
-    const pathSegments = pathname
-      .substring(basePath.length)
-      .split("/")
-      .filter(Boolean);
+    const relativePath = pathname.substring(basePath.length).replace(/^\//, "");
+    const pathSegments = relativePath.split("/").filter(Boolean);
+
+    // Check for specific nested routes first
+    if (pathSegments[0] === "exams" && pathSegments[1] === "create") {
+      return pageTitles["exams/create"] || "Quản lý Bài thi";
+    }
+
     const primaryPath = pathSegments[0] || "index";
 
     if (primaryPath === "quiz" && pathSegments[1]) {
       return pageTitles["quiz"] || "Làm bài kiểm tra";
     }
     if (primaryPath === "exams" && pathSegments[1]) {
-      return pageTitles["exams"] || "Ngân hàng đề";
+      return pageTitles["exams"] || "Ngân hàng câu hỏi";
     }
 
     return pageTitles[primaryPath] || pageTitles["index"] || "Dashboard";
