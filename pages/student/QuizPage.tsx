@@ -102,31 +102,34 @@ const QuizPage: React.FC = () => {
     return () => clearInterval(timer);
   }, [timeLeft, exam, handleSubmit]);
 
-  const handleAnswerSelect = (questionId: number, optionId: number) => {
-    const question = exam?.questions.find((q) => q.id === questionId);
-    if (!question) return;
+  const handleAnswerSelect = useCallback(
+    (questionId: number, optionId: number) => {
+      const question = exam?.questions.find((q) => q.id === questionId);
+      if (!question) return;
 
-    const isMultipleChoice = question.type === "MULTIPLE_CHOICE";
+      const isMultipleChoice = question.type === "MULTIPLE_CHOICE";
 
-    setAnswers((prev) => {
-      const existingSelection = prev[questionId] || [];
-      let newSelection;
+      setAnswers((prev) => {
+        const existingSelection = prev[questionId] || [];
+        let newSelection;
 
-      if (isMultipleChoice) {
-        // For multiple choice, toggle selection
-        if (existingSelection.includes(optionId)) {
-          newSelection = existingSelection.filter((id) => id !== optionId);
+        if (isMultipleChoice) {
+          // For multiple choice, toggle selection
+          if (existingSelection.includes(optionId)) {
+            newSelection = existingSelection.filter((id) => id !== optionId);
+          } else {
+            newSelection = [...existingSelection, optionId];
+          }
         } else {
-          newSelection = [...existingSelection, optionId];
+          // For single choice, just set the new selection
+          newSelection = [optionId];
         }
-      } else {
-        // For single choice, just set the new selection
-        newSelection = [optionId];
-      }
 
-      return { ...prev, [questionId]: newSelection };
-    });
-  };
+        return { ...prev, [questionId]: newSelection };
+      });
+    },
+    [exam]
+  );
 
   if (isLoading)
     return (
