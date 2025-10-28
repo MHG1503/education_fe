@@ -28,5 +28,11 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src", "App.tsx", "index.tsx", "mathJax.d.ts"]
+  "include": [
+    "src",
+    "App.tsx",
+    "index.tsx",
+    "mathJax.d.ts",
+    "mathlive-config.ts"
+  ]
 }

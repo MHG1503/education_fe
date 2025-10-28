@@ -18,21 +18,41 @@
             ["$$", "$$"],
             ["\\[", "\\]"],
           ],
-          processEscapes: true,
-          processEnvironments: true,
+          packages: { "[+]": ["mhchem"] }, // Hỗ trợ hóa học
+          macros: {
+            // Vật lý
+            vect: ["\\vec{#1}", 1],
+            unit: ["\\,\\mathrm{#1}", 1],
+
+            // Shortcuts phổ biến
+            degree: "\\,^\\circ",
+            celsius: "\\,^\\circ\\mathrm{C}",
+
+            // Điện học
+            ohm: "\\Omega",
+            volt: "\\mathrm{V}",
+            ampere: "\\mathrm{A}",
+
+            // Cơ học
+            newton: "\\mathrm{N}",
+            joule: "\\mathrm{J}",
+            watt: "\\mathrm{W}",
+          },
         },
-        options: {
-          skipHtmlTags: ["script", "noscript", "style", "textarea", "pre"],
-          ignoreHtmlClass: "tex2jax_ignore",
-          processHtmlClass: "tex2jax_process",
+        loader: {
+          load: ["[tex]/mhchem"], // Load extension hóa học
         },
         startup: {
           pageReady: () => {
-            return MathJax.startup.defaultPageReady();
+            return MathJax.startup.defaultPageReady().then(() => {
+              console.log("MathJax with mhchem loaded");
+            });
           },
         },
       };
     </script>
+
+    <!-- Load MathJax 3 từ CDN -->
     <script
       id="MathJax-script"
       async

@@ -63,14 +63,21 @@ const MathEditor = forwardRef<MathEditorRef, MathEditorProps>(
     useEffect(() => {
       const currentMf = mf.current;
       if (currentMf) {
-        // FIX: The 'setOptions' method is incorrectly typed as private.
-        // Using bracket notation `['setOptions']` allows accessing the method
-        // without a compiler error, which is a common workaround for incorrect
-        // third-party library typings.
+        // CẬP NHẬT: Thêm macros cho Lý/Hóa
         currentMf["setOptions"]({
           virtualKeyboardMode: "onfocus",
           smartFence: true,
           smartMode: true,
+          // Cho phép nhập raw LaTeX
+          readOnly: false,
+          // Custom macros cho Lý/Hóa
+          macros: {
+            // Vật lý
+            "\\vect": "\\vec{#1}",
+            "\\unit": "\\,\\mathrm{#1}",
+            // Hóa học - fallback (sẽ render bằng MathJax sau)
+            "\\ce": "\\text{\\ce{#1}}",
+          },
         } as Partial<MathfieldOptions>);
 
         const handleInput = (evt: Event) => {
@@ -83,7 +90,7 @@ const MathEditor = forwardRef<MathEditorRef, MathEditorProps>(
           currentMf.removeEventListener("input", handleInput);
         };
       }
-    }, [onChange]); // Dependency on onChange is enough here
+    }, [onChange]);
 
     // Sync external value changes to the mathfield element
     useEffect(() => {

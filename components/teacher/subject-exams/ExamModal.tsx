@@ -77,10 +77,11 @@ const ExamModal: React.FC<ExamModalProps> = ({
   }, []);
 
   // Helper to format date for datetime-local input
-  const formatDateTimeForInput = (isoString: string | undefined) => {
-    if (!isoString) return "";
-    // The input requires 'YYYY-MM-DDTHH:MM', so we slice off seconds and timezone info.
-    return isoString.slice(0, 16);
+  const formatDateTimeForInput = (dateTimeString: string | undefined) => {
+    if (!dateTimeString) return "";
+    // The input requires 'YYYY-MM-DDTHH:MM'. The backend might send 'YYYY-MM-DD HH:mm'.
+    // This handles both, converts space to 'T' and ensures correct length.
+    return dateTimeString.replace(" ", "T").slice(0, 16);
   };
 
   useEffect(() => {
@@ -174,7 +175,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
       title: title.trim(),
       description: description.trim(),
       durationMinutes: durationMinutes,
-      time: time || undefined, // Send the raw value from datetime-local, or undefined if empty
+      time: time ? time.replace("T", " ") : undefined, // Format for backend: YYYY-MM-DD HH:mm
       totalMarks: totalMarks,
       subjectId: subjectId,
       questionIds: Array.from(selectedQuestionIds),
