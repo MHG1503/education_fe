@@ -1,127 +1,70 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import DashboardLayout from "./DashboardLayout";
+import { BarChartOutlined, BookOutlined, HomeOutlined, TrophyOutlined, UserOutlined } from "@ant-design/icons";
+import apiService from "../services/api";
+import type { Student } from "../types";
 
 const studentNavLinks = [
   {
     to: "/student",
-    text: "Bảng điều khiển",
-    icon: (
-      <svg
-        className="w-6 h-6"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
-        />
-      </svg>
-    ),
+    text: "Trang chủ",
+    icon: <HomeOutlined className="text-xl" />,
     end: true,
   },
   {
     to: "/student/practice",
-    text: "Luyện tập",
-    icon: (
-      <svg
-        className="w-6 h-6"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-        />
-      </svg>
-    ),
+    text: "Khám phá đề",
+    icon: <BookOutlined className="text-xl" />,
   },
   {
     to: "/student/history",
-    text: "Lịch sử làm bài",
-    icon: (
-      <svg
-        className="w-6 h-6"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-        />
-      </svg>
-    ),
+    text: "Kết quả học tập",
+    icon: <BarChartOutlined className="text-xl" />,
   },
   {
     to: "/student/achievements",
-    text: "Thành tích",
-    icon: (
-      <svg
-        className="w-6 h-6"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"
-        />
-      </svg>
-    ),
+    text: "Tiến bộ của tôi",
+    icon: <TrophyOutlined className="text-xl" />,
   },
 ];
 
 const studentProfileLink = {
   to: "/student/profile",
   text: "Hồ sơ",
-  icon: (
-    <svg
-      className="w-6 h-6"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-      ></path>
-    </svg>
-  ),
+  icon: <UserOutlined className="text-xl" />,
 };
 
 const studentPageTitles = {
-  index: "Bảng điều khiển",
-  practice: "Luyện tập",
-  history: "Lịch sử làm bài",
-  achievements: "Thành tích",
+  index: "Trang chủ học tập",
+  practice: "Khám phá đề",
+  history: "Kết quả học tập",
+  achievements: "Tiến bộ của tôi",
   profile: "Hồ sơ cá nhân",
   quiz: "Làm bài kiểm tra",
 };
 
 const StudentLayout: React.FC = () => {
+  const [student, setStudent] = useState<Student | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiService.students.getMe().then((profile) => {
+      if (active) setStudent(profile);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
   return (
     <DashboardLayout
       basePath="/student"
       navLinks={studentNavLinks}
       profileLink={studentProfileLink}
       pageTitles={studentPageTitles}
+      contextBadge={student ? {
+        label: student.className ? "Lớp hiện tại" : "Đang chờ xếp lớp",
+        value: student.className ? `${student.classCode || ""} · ${student.className}` : `Mã HS: ${student.code}`,
+        pending: !student.className,
+      } : undefined}
     />
   );
 };

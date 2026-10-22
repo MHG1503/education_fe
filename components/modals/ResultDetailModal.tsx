@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import apiService from "../../services/api";
 import type { ExamResultDetail, Option } from "../../types";
+import MathContent from "../MathContent";
 
 interface ResultDetailModalProps {
   examId: number;
@@ -54,12 +55,6 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
     };
   }, [examId, userId, isAdminView]);
 
-  useEffect(() => {
-    if (details && !isLoading && window.MathJax?.typesetPromise) {
-      window.MathJax.typesetPromise();
-    }
-  }, [details, isLoading]);
-
   const getOptionClass = (option: Option, questionId: number): string => {
     const userAnswer = details?.userAnswers.find(
       (a) => a.questionId === questionId
@@ -78,11 +73,10 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-stretch justify-center overflow-hidden bg-slate-100"
     >
       <div
-        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-2xl relative"
+        className="relative h-dvh w-full max-w-6xl overflow-y-auto bg-white p-4 shadow-xl sm:p-6 xl:my-4 xl:h-[calc(100dvh-2rem)] xl:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-between items-center border-b pb-3 mb-4">
@@ -110,7 +104,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
         {isLoading && <p>Đang tải chi tiết...</p>}
         {error && <p className="text-red-500">Lỗi: {error}</p>}
         {details && (
-          <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-2">
+          <div className="mx-auto max-w-5xl space-y-4 pr-0 sm:pr-2">
             <div className="flex justify-between items-center bg-slate-50 p-3 rounded-md">
               <div>
                 <h4 className="font-bold text-lg">
@@ -158,10 +152,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
                       />
                     </div>
                   )}
-                  <div
-                    className="text-slate-800 mb-3"
-                    dangerouslySetInnerHTML={{ __html: q.content }}
-                  ></div>
+                  <MathContent content={q.content} className="mb-3 text-slate-800" />
                   <div className="space-y-2">
                     {q.options.map((opt) => {
                       const isSelectedByUser =
@@ -196,10 +187,7 @@ const ResultDetailModal: React.FC<ResultDetailModalProps> = ({
                             q.id
                           )}`}
                         >
-                          <span
-                            className="flex-1"
-                            dangerouslySetInnerHTML={{ __html: opt.content }}
-                          ></span>
+                          <MathContent as="span" content={opt.content} className="flex-1" />
                           {badge}
                         </div>
                       );

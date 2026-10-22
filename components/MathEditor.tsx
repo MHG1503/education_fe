@@ -24,17 +24,27 @@ interface MathEditorProps {
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  readOnly?: boolean;
 }
 
 export interface MathEditorRef {
   toggleKeyboard: () => void;
+  insert: (latex: string) => void;
+  focus: () => void;
 }
 
 const MathEditor = forwardRef<MathEditorRef, MathEditorProps>(
-  ({ value, onChange, placeholder, className = "" }, ref) => {
+  ({ value, onChange, placeholder, className = "", readOnly = false }, ref) => {
     const mf = useRef<MathfieldElement>(null);
 
     useImperativeHandle(ref, () => ({
+      focus: () => mf.current?.focus(),
+      insert: (latex: string) => {
+        const mathField = mf.current;
+        if (!mathField) return;
+        mathField.focus();
+        mathField.executeCommand(["insert", latex]);
+      },
       toggleKeyboard: () => {
         const kbd = window.mathVirtualKeyboard;
         const mathField = mf.current;
@@ -68,8 +78,6 @@ const MathEditor = forwardRef<MathEditorRef, MathEditorProps>(
           virtualKeyboardMode: "onfocus",
           smartFence: true,
           smartMode: true,
-          // Cho phép nhập raw LaTeX
-          readOnly: false,
           // Custom macros cho Lý/Hóa
           macros: {
             // Vật lý
@@ -78,6 +86,7 @@ const MathEditor = forwardRef<MathEditorRef, MathEditorProps>(
             // Hóa học - fallback (sẽ render bằng MathJax sau)
             "\\ce": "\\text{\\ce{#1}}",
           },
+          readOnly,
         } as Partial<MathfieldOptions>);
 
         const handleInput = (evt: Event) => {
@@ -90,7 +99,7 @@ const MathEditor = forwardRef<MathEditorRef, MathEditorProps>(
           currentMf.removeEventListener("input", handleInput);
         };
       }
-    }, [onChange]);
+    }, [onChange, readOnly]);
 
     // Sync external value changes to the mathfield element
     useEffect(() => {
@@ -103,7 +112,8 @@ const MathEditor = forwardRef<MathEditorRef, MathEditorProps>(
       "math-field",
       {
         ref: mf,
-        className: `w-full p-2 border border-slate-300 rounded-md focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500 text-slate-900 bg-white ${className}`,
+        className: `w-full min-h-16 p-3 border border-slate-300 rounded-xl focus-within:border-sky-500 focus-within:ring-4 focus-within:ring-sky-100 text-lg text-slate-900 bg-white ${className}`,
+        readOnly,
       },
       placeholder
     );

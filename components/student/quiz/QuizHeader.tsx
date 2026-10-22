@@ -23,14 +23,14 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
   };
 
   return (
-    <div className="flex justify-between items-center border-b pb-4 mb-6">
+    <div className="mb-6 flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h2 className="text-2xl font-bold text-slate-800">{title}</h2>
-        <p className="text-slate-500">
+        <p className="mt-1 text-sm font-medium text-slate-500">
           Câu hỏi {currentQuestionIndex + 1}/{totalQuestions}
         </p>
       </div>
-      <div className="flex items-center space-x-2 bg-red-100 text-red-700 font-bold px-4 py-2 rounded-lg">
+      <div className={`flex items-center space-x-2 rounded-xl px-4 py-2.5 font-black tabular-nums ${timeLeft <= 300 ? "animate-pulse bg-red-100 text-red-700" : "bg-slate-900 text-white"}`}>
         <svg
           xmlns="http://www.w3.org/2000/svg"
           className="h-6 w-6"

@@ -1,5 +1,6 @@
-import React, { useEffect, memo } from "react";
+import React, { memo } from "react";
 import type { Question, Option as OptionType } from "../../../types";
+import MathContent from "../../MathContent";
 
 interface QuestionDisplayProps {
   question: Question;
@@ -12,17 +13,8 @@ const QuestionDisplay: React.FC<QuestionDisplayProps> = memo(
     const isMultipleChoice = question.type === "MULTIPLE_CHOICE";
     const selectedOptions = userAnswers[question.id] || [];
 
-    useEffect(() => {
-      // This effect now runs whenever the question changes OR when the user selects an answer.
-      // This is necessary because selecting an answer causes a re-render that can
-      // revert the MathJax formatting back to raw LaTeX.
-      if (window.MathJax?.typesetPromise) {
-        window.MathJax.typesetPromise();
-      }
-    }, [question, userAnswers]); // Re-run MathJax when answers change too.
-
     return (
-      <div className="mb-6">
+      <div className="mb-6 rounded-2xl bg-slate-50/70 p-4 ring-1 ring-slate-200 md:p-6">
         {question.imageUrl && (
           <div className="mb-4">
             <img
@@ -32,34 +24,33 @@ const QuestionDisplay: React.FC<QuestionDisplayProps> = memo(
             />
           </div>
         )}
-        <h3
-          className="text-xl font-semibold text-slate-900 mb-4"
-          dangerouslySetInnerHTML={{ __html: question.content }}
-        />
+        <MathContent content={question.content} className="mb-5 text-xl font-semibold leading-8 text-slate-900" />
         <div className="space-y-3">
           {question.options.map((option: OptionType, index) => (
             <label
               key={option.id || index}
-              className={`flex items-center p-4 border rounded-lg cursor-pointer transition-all ${
+              className={`flex items-center rounded-xl border bg-white p-4 cursor-pointer transition-all ${
                 selectedOptions.includes(option.id!)
-                  ? "bg-sky-100 border-sky-500 shadow"
-                  : "hover:bg-slate-50"
+                  ? "border-sky-500 bg-sky-50 shadow-sm ring-2 ring-sky-100"
+                  : "border-slate-200 hover:border-sky-300 hover:bg-sky-50/30"
               }`}
             >
               <input
                 type={isMultipleChoice ? "checkbox" : "radio"}
                 name={`question-${question.id}`}
-                value={option.id}
+                value={option.id ?? undefined}
                 checked={selectedOptions.includes(option.id!)}
-                onChange={() => onAnswerSelect(question.id, option.id!)}
+                onChange={() => {
+                  if (option.id != null) {
+                    onAnswerSelect(question.id, option.id);
+                  }
+                }}
+                disabled={option.id == null}
                 className={`h-5 w-5 text-sky-600 focus:ring-sky-500 ${
                   isMultipleChoice ? "rounded-sm" : ""
                 }`}
               />
-              <span
-                className="ml-4 text-slate-700"
-                dangerouslySetInnerHTML={{ __html: option.content }}
-              />
+              <MathContent as="span" content={option.content} className="ml-4 text-slate-700" />
             </label>
           ))}
         </div>

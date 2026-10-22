@@ -4,6 +4,7 @@ import apiService from "../../../services/api";
 import type { Option, SaveQuestionRequest, QuestionType } from "../../../types";
 import Input from "../../Input";
 import MathEditorModal from "../../MathEditorModal";
+import MathContent from "../../MathContent";
 
 interface QuestionModalProps {
   isOpen: boolean;
@@ -32,6 +33,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
   ]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // States and refs for MathLive integration
   const [isMathModalOpen, setIsMathModalOpen] = useState(false);
@@ -146,12 +148,12 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
     }
   };
 
-  const handleInsertFormula = (latex: string) => {
+  const handleInsertFormula = (latex: string, displayMode: "inline" | "block") => {
     if (!activeTextarea || !mathTarget) return;
 
     const { element, selectionStart, selectionEnd } = activeTextarea;
     const { value } = element;
-    const formula = ` $$${latex.trim()}$$ `;
+    const formula = displayMode === "block" ? `\n$$${latex.trim()}$$\n` : ` $${latex.trim()}$ `;
     const newValue =
       value.substring(0, selectionStart) +
       formula +
@@ -177,17 +179,18 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
 
     if (!content.trim()) {
-      alert("Vui lòng nhập nội dung câu hỏi.");
+      setFormError("Vui lòng nhập nội dung câu hỏi.");
       return;
     }
     if (options.some((opt) => !opt.content.trim())) {
-      alert("Vui lòng nhập nội dung cho tất cả các đáp án.");
+      setFormError("Vui lòng nhập nội dung cho tất cả các đáp án.");
       return;
     }
     if (!options.some((opt) => opt.isCorrect)) {
-      alert("Vui lòng chọn ít nhất một đáp án đúng.");
+      setFormError("Vui lòng chọn ít nhất một đáp án đúng.");
       return;
     }
 
@@ -207,7 +210,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
       onSave();
       onClose();
     } catch (err) {
-      if (err instanceof Error) alert(`Lỗi: ${err.message}`);
+      if (err instanceof Error) setFormError(err.message);
     } finally {
       setIsSaving(false);
     }
@@ -216,20 +219,19 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
   if (!isOpen) return null;
 
   const textAreaClasses =
-    "block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm text-slate-900 bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 sm:text-sm";
+    "embedded-textarea block min-h-24 w-full resize-y border-0 bg-transparent px-0 py-2 text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0 sm:text-sm";
 
   return (
     <>
       <div
-        className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
-        onClick={onClose}
+        className="fixed inset-0 z-50 flex items-stretch justify-center overflow-hidden bg-slate-100"
       >
         <div
-          className="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col relative"
+          className="relative flex h-dvh w-full max-w-7xl flex-col overflow-hidden bg-white shadow-2xl xl:my-4 xl:h-[calc(100dvh-2rem)] xl:rounded-3xl xl:ring-1 xl:ring-slate-200"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header - Fixed */}
-          <div className="flex justify-between items-center border-b px-6 py-4 shrink-0">
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b px-4 py-4 sm:px-6">
             <h3 className="text-xl font-bold text-slate-800">
               {editingQuestionId ? "Cập nhật câu hỏi" : "Tạo câu hỏi mới"}
             </h3>
@@ -265,10 +267,18 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
               className="flex flex-col flex-1 overflow-hidden"
             >
               {/* Scrollable Content */}
-              <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+              <div className="mx-auto min-h-0 min-w-0 w-full max-w-5xl flex-1 overflow-y-auto px-4 py-5 space-y-6 sm:px-8">
+                <div className="rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5">
+                  <p className="font-bold text-sky-950">Soạn câu hỏi theo cách thông thường</p>
+                  <p className="mt-1 text-sm leading-6 text-sky-800">Bạn chỉ cần gõ nội dung bằng tiếng Việt. Khi cần phân số, căn, phương trình hóa học hoặc ký hiệu vật lý, chọn <strong>Thêm công thức</strong> và chọn mẫu trực quan.</p>
+                  <ol className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-3">
+                    {["Gõ phần chữ", "Đặt con trỏ tại vị trí cần chèn", "Chọn mẫu và điền số"].map((step, index) => <li key={step} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-sky-100"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white">{index + 1}</span>{step}</li>)}
+                  </ol>
+                </div>
+                {formError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">{formError}</p>}
                 {/* Question Content */}
                 <div>
-                  <div className="flex justify-between items-center mb-2">
+                  <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <label className="block text-sm font-medium text-slate-700">
                       Nội dung câu hỏi
                     </label>
@@ -280,7 +290,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
                       onClick={() => handleOpenMathModal({ type: "content" })}
                       className="py-1! px-2! text-xs"
                     >
-                      Chèn công thức
+                      + Thêm công thức
                     </Button>
                   </div>
                   <textarea
@@ -291,6 +301,12 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
                     className={textAreaClasses}
                     rows={4}
                   />
+                  {content.trim() && (
+                    <div className="mt-3 rounded-xl border border-sky-100 bg-sky-50/70 p-4">
+                      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-sky-700">Xem trước nội dung và công thức</p>
+                      <MathContent content={content} className="leading-7 text-slate-800" />
+                    </div>
+                  )}
                 </div>
 
                 {/* Type, Level, Mark Grid */}
@@ -345,21 +361,37 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
 
                 {/* Options */}
                 <div className="space-y-3">
-                  <label className="block text-sm font-medium text-slate-700">
-                    Các đáp án
-                  </label>
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">Các đáp án</p>
+                      <p className="text-xs text-slate-500">
+                        {type === "SINGLE_CHOICE" ? "Chọn một đáp án đúng bằng nút tròn." : "Có thể đánh dấu nhiều đáp án đúng."}
+                      </p>
+                    </div>
+                    <span className="text-xs font-medium text-slate-500">Tối thiểu 2 đáp án</span>
+                  </div>
                   {options.map((opt, index) => (
-                    <div key={index} className="flex items-start gap-3 group">
-                      <input
-                        type={type === "SINGLE_CHOICE" ? "radio" : "checkbox"}
-                        name="correctOption"
-                        checked={opt.isCorrect}
-                        onChange={() => handleCorrectChange(index)}
-                        className="h-5 w-5 mt-2.5 text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer shrink-0"
-                      />
-                      <div className="flex-1">
-                        <div className="flex justify-end mb-1">
-                          {/* FIX: Changed onClick to pass a function without arguments to match Button's prop type. */}
+                    <div
+                      key={index}
+                      className={`group rounded-2xl border p-3 transition sm:p-4 ${opt.isCorrect ? "border-emerald-400 bg-emerald-50/50 ring-1 ring-emerald-100" : "border-slate-200 bg-white hover:border-slate-300"}`}
+                    >
+                      <div className="mb-2 flex min-w-0 items-center justify-between gap-3">
+                        <label className="flex min-w-0 cursor-pointer items-center gap-3">
+                          <input
+                            type={type === "SINGLE_CHOICE" ? "radio" : "checkbox"}
+                            name="correctOption"
+                            checked={opt.isCorrect}
+                            onChange={() => handleCorrectChange(index)}
+                            className="h-5 w-5 shrink-0 cursor-pointer border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                          />
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${opt.isCorrect ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}>
+                            {String.fromCharCode(65 + index)}
+                          </span>
+                          <span className={`truncate text-sm font-semibold ${opt.isCorrect ? "text-emerald-800" : "text-slate-700"}`}>
+                            {opt.isCorrect ? "Đáp án đúng" : `Đáp án ${index + 1}`}
+                          </span>
+                        </label>
+                        <div className="flex shrink-0 items-center gap-1">
                           <Button
                             type="button"
                             variant="light"
@@ -367,12 +399,25 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
                             onClick={() =>
                               handleOpenMathModal({ type: "option", index })
                             }
-                            className="py-1! px-2! text-xs"
+                            className="px-2! py-1! text-xs"
                           >
-                            Chèn công thức
+                            + Công thức
                           </Button>
+                          <button
+                            type="button"
+                            onClick={() => removeOption(index)}
+                            disabled={options.length <= 2}
+                            className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30"
+                            title={options.length <= 2 ? "Cần ít nhất 2 đáp án" : "Xóa đáp án"}
+                            aria-label={`Xóa đáp án ${index + 1}`}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
                         </div>
-                        {/* FIX: Wrapped ref callback in braces `{}` to ensure it returns void, matching the expected Ref type. */}
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-white px-3 shadow-sm focus-within:border-sky-500 focus-within:ring-4 focus-within:ring-sky-100">
                         <textarea
                           ref={(el) => {
                             optionRefs.current[index] = el;
@@ -385,29 +430,6 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
                           className={textAreaClasses}
                           rows={2}
                         />
-                      </div>
-                      <div className="flex items-center mt-1.5 space-x-1">
-                        <button
-                          type="button"
-                          onClick={() => removeOption(index)}
-                          className="text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-all duration-200 opacity-0 group-hover:opacity-100"
-                          title="Xóa đáp án"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="h-5 w-5"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                            />
-                          </svg>
-                        </button>
                       </div>
                     </div>
                   ))}
@@ -423,7 +445,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
               </div>
 
               {/* Footer - Fixed */}
-              <div className="flex justify-end gap-3 px-6 py-4 border-t bg-slate-50 shrink-0">
+              <div className="flex shrink-0 flex-col-reverse gap-2 border-t bg-slate-50 px-4 py-4 sm:flex-row sm:justify-end sm:px-8">
                 <Button
                   type="button"
                   variant="light"
@@ -445,6 +467,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
         isOpen={isMathModalOpen}
         onClose={() => setIsMathModalOpen(false)}
         onInsert={handleInsertFormula}
+        insertLabel={mathTarget?.type === "option" ? "Chèn vào đáp án" : "Chèn vào câu hỏi"}
       />
     </>
   );

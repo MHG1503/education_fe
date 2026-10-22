@@ -1,10 +1,20 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
 import apiService from "../../services/api";
 import type { UserProfile, ExamResult, PagedResponse } from "../../types";
 import ResultDetailModal from "../../components/modals/ResultDetailModal";
+import { Input, Pagination, Select } from "antd";
+import { SearchOutlined } from "@ant-design/icons";
+
+const PAGE_SIZE = 10;
+
+const roleLabels: Record<string, string> = {
+  ADMIN: "Quản trị viên",
+  TEACHER: "Giáo viên",
+  STUDENT: "Học sinh",
+};
 
 const UserDetailPage: React.FC = () => {
   const { userId } = useParams<{ userId: string }>();
@@ -17,6 +27,8 @@ const UserDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedResult, setSelectedResult] = useState<ExamResult | null>(null);
+  const [keyword, setKeyword] = useState("");
+  const [scoreFilter, setScoreFilter] = useState<"all" | "pass" | "fail">("all");
 
   const fetchUser = useCallback(async () => {
     if (isNaN(numericUserId)) return;
@@ -38,13 +50,13 @@ const UserDetailPage: React.FC = () => {
   }, [userId, numericUserId]);
 
   const fetchResults = useCallback(
-    async (page: number) => {
+    async () => {
       if (isNaN(numericUserId)) return;
       try {
         setIsLoading(true);
         const resultsResponse = await apiService.exam_results.getList(
-          page,
-          10,
+          1,
+          500,
           numericUserId
         );
         setResultsPage(resultsResponse);
@@ -63,12 +75,21 @@ const UserDetailPage: React.FC = () => {
     fetchUser();
   }, [fetchUser]);
 
-  useEffect(() => {
-    fetchResults(currentPage);
-  }, [currentPage, fetchResults]);
+  useEffect(() => { fetchResults(); }, [fetchResults]);
+  useEffect(() => { setCurrentPage(1); }, [keyword, scoreFilter]);
+
+  const filteredResults = useMemo(() => {
+    const normalized = keyword.trim().toLocaleLowerCase("vi");
+    return (resultsPage?.content || []).filter((result) => {
+      const matchesKeyword = !normalized || `${result.exam.title} ${result.exam.subjectName || ""}`.toLocaleLowerCase("vi").includes(normalized);
+      const matchesScore = scoreFilter === "all" || (scoreFilter === "pass" ? result.score >= 5 : result.score < 5);
+      return matchesKeyword && matchesScore;
+    });
+  }, [keyword, resultsPage, scoreFilter]);
+  const visibleResults = filteredResults.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const handlePageChange = (newPage: number) => {
-    if (newPage > 0 && newPage <= (resultsPage?.totalPages ?? 1)) {
+    if (newPage > 0 && newPage <= Math.max(1, Math.ceil(filteredResults.length / PAGE_SIZE))) {
       setCurrentPage(newPage);
     }
   };
@@ -96,9 +117,10 @@ const UserDetailPage: React.FC = () => {
         </p>
       );
     }
+    if (!filteredResults.length) return <p className="py-8 text-center text-slate-500">Không tìm thấy kết quả phù hợp với bộ lọc.</p>;
     return (
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
+      <div className="responsive-table-shell">
+        <table className="responsive-table w-full divide-y divide-slate-200">
           <thead className="bg-slate-50">
             <tr>
               <th
@@ -125,7 +147,7 @@ const UserDetailPage: React.FC = () => {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-slate-200">
-            {resultsPage.content.map((result) => (
+            {visibleResults.map((result) => (
               <tr key={result.id}>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="text-sm font-medium text-slate-900">
@@ -158,30 +180,8 @@ const UserDetailPage: React.FC = () => {
   };
 
   const renderPagination = () => {
-    if (!resultsPage || resultsPage.totalPages <= 1) return null;
-    return (
-      <div className="mt-4 flex justify-between items-center">
-        <Button
-          onClick={() => handlePageChange(currentPage - 1)}
-          disabled={currentPage === 1}
-          variant="light"
-          size="sm"
-        >
-          Trang trước
-        </Button>
-        <span className="text-sm text-slate-600">
-          Trang {currentPage} / {resultsPage.totalPages}
-        </span>
-        <Button
-          onClick={() => handlePageChange(currentPage + 1)}
-          disabled={currentPage === resultsPage.totalPages}
-          variant="light"
-          size="sm"
-        >
-          Trang sau
-        </Button>
-      </div>
-    );
+    if (filteredResults.length <= PAGE_SIZE) return null;
+    return <div className="mt-5 flex justify-center"><Pagination current={currentPage} pageSize={PAGE_SIZE} total={filteredResults.length} showSizeChanger={false} onChange={handlePageChange} /></div>;
   };
 
   if (error && !user)
@@ -202,7 +202,7 @@ const UserDetailPage: React.FC = () => {
         </nav>
         {user ? (
           <Card>
-            <div className="flex items-center space-x-4">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
               <img
                 className="h-20 w-20 rounded-full"
                 src={
@@ -215,13 +215,13 @@ const UserDetailPage: React.FC = () => {
                 }
                 alt="Avatar"
               />
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-2xl font-bold text-slate-800">
                   {user.fullname || user.username}
                 </h2>
-                <p className="text-slate-500">{user.email}</p>
+                <p className="break-all text-slate-500">{user.email}</p>
                 <p className="text-sm text-slate-500">
-                  Vai trò: {user.role === "ADMIN" ? "Giáo viên" : "Học sinh"}
+                  Vai trò: {roleLabels[user.role] ?? "Người dùng"}
                 </p>
               </div>
             </div>
@@ -235,6 +235,10 @@ const UserDetailPage: React.FC = () => {
           <h3 className="text-xl font-bold text-slate-800 mb-4">
             Lịch sử làm bài
           </h3>
+          <div className="mb-5 grid gap-3 rounded-2xl bg-slate-50 p-3 sm:grid-cols-[minmax(220px,1fr)_190px]">
+            <Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Tìm bài thi hoặc môn học..." value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+            <Select size="large" value={scoreFilter} onChange={setScoreFilter} options={[{ value: "all", label: "Tất cả kết quả" }, { value: "pass", label: "Đạt từ 5 điểm" }, { value: "fail", label: "Dưới 5 điểm" }]} />
+          </div>
           {error && (
             <p className="text-center text-red-500 py-8">Lỗi: {error}</p>
           )}

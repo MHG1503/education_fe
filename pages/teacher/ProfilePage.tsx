@@ -3,6 +3,7 @@ import ProfileCard from "../../components/profile/ProfileCard";
 import Card from "../../components/Card";
 import type { UserProfile } from "../../types";
 import apiService from "../../services/api";
+import SecurityForm from "../../components/profile/SecurityForm";
 
 const TeacherProfilePage: React.FC = () => {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -95,6 +96,13 @@ const TeacherProfilePage: React.FC = () => {
               <p className="mt-1 text-slate-900">{user.email}</p>
             </div>
           </div>
+        </Card>
+        <Card>
+          <h3 className="mb-2 text-xl font-bold text-slate-800">Bảo mật tài khoản</h3>
+          <p className="mb-5 text-sm text-slate-500">
+            Đổi mật khẩu định kỳ để bảo vệ dữ liệu lớp học và đề thi của bạn.
+          </p>
+          <SecurityForm />
         </Card>
       </div>
     </div>

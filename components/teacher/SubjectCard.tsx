@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Card from "../Card";
 import type { Subject } from "../../types";
@@ -83,14 +83,33 @@ const subjectColors: Record<string, string> = {
   "hóa học": "text-green-600",
 };
 
+const subjectArtwork: Record<string, { symbol: string; caption: string; gradient: string }> = {
+  "toán học": { symbol: "∑", caption: "Số học · Hình học", gradient: "from-blue-600 to-cyan-400" },
+  "ngữ văn": { symbol: "Aa", caption: "Đọc hiểu · Nghị luận", gradient: "from-rose-600 to-orange-400" },
+  "tiếng anh": { symbol: "EN", caption: "Vocabulary · Grammar", gradient: "from-indigo-600 to-violet-400" },
+  "vật lý": { symbol: "⚡", caption: "Cơ · Điện · Quang", gradient: "from-amber-500 to-orange-500" },
+  "hóa học": { symbol: "⚗", caption: "Nguyên tố · Phản ứng", gradient: "from-emerald-600 to-teal-400" },
+  "sinh học": { symbol: "DNA", caption: "Tế bào · Di truyền", gradient: "from-green-600 to-lime-400" },
+  "lịch sử": { symbol: "⌛", caption: "Dòng thời gian", gradient: "from-amber-700 to-yellow-500" },
+  "địa lý": { symbol: "◎", caption: "Tự nhiên · Kinh tế", gradient: "from-sky-600 to-emerald-400" },
+  "giáo dục kinh tế và pháp luật": { symbol: "⚖", caption: "Kinh tế · Pháp luật", gradient: "from-slate-700 to-blue-500" },
+  "tin học": { symbol: "</>", caption: "Máy tính · Lập trình", gradient: "from-violet-700 to-fuchsia-500" },
+  "công nghệ": { symbol: "⚙", caption: "Kỹ thuật · Sản xuất", gradient: "from-zinc-700 to-slate-400" },
+  "giáo dục thể chất": { symbol: "★", caption: "Sức khỏe · Vận động", gradient: "from-red-600 to-rose-400" },
+};
+
 const SubjectCard: React.FC<SubjectCardProps> = ({
   subject,
   onEdit,
   onDelete,
 }) => {
+  const [imageFailed, setImageFailed] = useState(false);
   const subjectNameLower = (subject.subjectName || "").trim().toLowerCase();
   const icon = subjectIcons[subjectNameLower] || subjectIcons.default;
   const color = subjectColors[subjectNameLower] || subjectColors.default;
+  const artwork = subjectArtwork[subjectNameLower];
+
+  useEffect(() => setImageFailed(false), [subject.imageUrl]);
 
   return (
     <Card className="group relative hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 h-full flex flex-col p-0 overflow-hidden">
@@ -137,12 +156,18 @@ const SubjectCard: React.FC<SubjectCardProps> = ({
 
       <Link to={`/teacher/exams/${subject.id}`} className="block">
         <div className="h-40 bg-slate-100 flex items-center justify-center overflow-hidden">
-          {subject.imageUrl ? (
+          {subject.imageUrl && !imageFailed ? (
             <img
               src={subject.imageUrl}
               alt={subject.subjectName}
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+              onError={() => setImageFailed(true)}
             />
+          ) : artwork ? (
+            <div className={`flex h-full w-full flex-col items-center justify-center bg-gradient-to-br ${artwork.gradient} text-white`} role="img" aria-label={`Minh họa môn ${subject.subjectName}`}>
+              <span className="text-4xl font-black drop-shadow-sm">{artwork.symbol}</span>
+              <span className="mt-2 text-xs font-semibold tracking-wide text-white/85">{artwork.caption}</span>
+            </div>
           ) : (
             <div className={`p-6 ${color}`}>{icon}</div>
           )}
@@ -160,7 +185,7 @@ const SubjectCard: React.FC<SubjectCardProps> = ({
             to={`/teacher/exams/${subject.id}`}
             className="flex items-center text-sky-600 font-semibold text-sm"
           >
-            <span>Quản lý câu hỏi & bài thi</span>
+            <span>Mở kho câu hỏi</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
               className="h-4 w-4 ml-1 transform group-hover:translate-x-1 transition-transform"

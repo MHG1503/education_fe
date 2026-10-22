@@ -1,9 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
 import apiService from "../../services/api";
 import type { ExamResult, PagedResponse } from "../../types";
 import ResultDetailModal from "../../components/modals/ResultDetailModal";
+import { Input, Pagination, Select } from "antd";
+import { CalendarOutlined, CheckCircleOutlined, HistoryOutlined, SearchOutlined, TrophyOutlined } from "@ant-design/icons";
+
+const PAGE_SIZE = 10;
 
 const HistoryPage: React.FC = () => {
   const [resultsPage, setResultsPage] =
@@ -11,14 +15,16 @@ const HistoryPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [keyword, setKeyword] = useState("");
+  const [scoreFilter, setScoreFilter] = useState<"all" | "pass" | "fail" | "excellent">("all");
 
   const [selectedResult, setSelectedResult] = useState<ExamResult | null>(null);
 
   useEffect(() => {
-    const fetchHistory = async (page: number) => {
+    const fetchHistory = async () => {
       try {
         setIsLoading(true);
-        const data = await apiService.user.getMyExamResults(page, 10); // 10 items per page
+        const data = await apiService.user.getMyExamResults(1, 500);
         setResultsPage(data);
         setError(null);
       } catch (err) {
@@ -32,11 +38,23 @@ const HistoryPage: React.FC = () => {
       }
     };
 
-    fetchHistory(currentPage);
-  }, [currentPage]);
+    fetchHistory();
+  }, []);
+
+  useEffect(() => { setCurrentPage(1); }, [keyword, scoreFilter]);
+
+  const filteredResults = useMemo(() => {
+    const normalized = keyword.trim().toLocaleLowerCase("vi");
+    return (resultsPage?.content || []).filter((result) => {
+      const matchesKeyword = !normalized || `${result.exam.title} ${result.exam.description || ""} ${result.exam.subjectName || ""}`.toLocaleLowerCase("vi").includes(normalized);
+      const matchesScore = scoreFilter === "all" || (scoreFilter === "pass" && result.score >= 5) || (scoreFilter === "fail" && result.score < 5) || (scoreFilter === "excellent" && result.score >= 8);
+      return matchesKeyword && matchesScore;
+    });
+  }, [keyword, resultsPage, scoreFilter]);
+  const visibleResults = filteredResults.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const handlePageChange = (newPage: number) => {
-    if (newPage > 0 && newPage <= (resultsPage?.totalPages ?? 1)) {
+    if (newPage > 0 && newPage <= Math.max(1, Math.ceil(filteredResults.length / PAGE_SIZE))) {
       setCurrentPage(newPage);
     }
   };
@@ -68,9 +86,16 @@ const HistoryPage: React.FC = () => {
         </p>
       );
     }
+    if (filteredResults.length === 0) {
+      return <p className="py-8 text-center text-slate-500">Không tìm thấy kết quả phù hợp với bộ lọc.</p>;
+    }
     return (
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
+      <>
+      <div className="grid gap-3 md:hidden">
+        {visibleResults.map((result) => <article key={result.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-xs font-bold text-blue-600">{result.exam.subjectName || "Môn học"}</span><h4 className="mt-1 font-black text-slate-900">{result.exam.title}</h4></div><strong className={`shrink-0 rounded-xl px-3 py-2 text-lg ${result.score >= 8 ? "bg-emerald-100 text-emerald-700" : result.score >= 5 ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-700"}`}>{result.score}</strong></div><div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><span className="text-xs text-slate-500"><CalendarOutlined /> {formatDate(result.finishedAt)}</span><Button variant="light" size="sm" onClick={() => setSelectedResult(result)}>Xem chi tiết</Button></div></article>)}
+      </div>
+      <div className="responsive-table-shell hidden md:block">
+        <table className="responsive-table w-full divide-y divide-slate-200">
           <thead className="bg-slate-50">
             <tr>
               <th
@@ -97,7 +122,7 @@ const HistoryPage: React.FC = () => {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-slate-200">
-            {resultsPage.content.map((result) => (
+            {visibleResults.map((result) => (
               <tr key={result.id}>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="text-sm font-medium text-slate-900">
@@ -108,7 +133,7 @@ const HistoryPage: React.FC = () => {
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                  <span className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold leading-5 ${result.score >= 8 ? "bg-emerald-100 text-emerald-800" : result.score >= 5 ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>
                     {result.score} / 10
                   </span>
                 </td>
@@ -129,43 +154,26 @@ const HistoryPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+      </>
     );
   };
 
   const renderPagination = () => {
-    if (!resultsPage || resultsPage.totalPages <= 1) return null;
-
-    return (
-      <div className="mt-4 flex justify-between items-center">
-        <Button
-          onClick={() => handlePageChange(currentPage - 1)}
-          disabled={currentPage === 1}
-          variant="light"
-          size="sm"
-        >
-          Trang trước
-        </Button>
-        <span className="text-sm text-slate-600">
-          Trang {currentPage} / {resultsPage.totalPages}
-        </span>
-        <Button
-          onClick={() => handlePageChange(currentPage + 1)}
-          disabled={currentPage === resultsPage.totalPages}
-          variant="light"
-          size="sm"
-        >
-          Trang sau
-        </Button>
-      </div>
-    );
+    if (filteredResults.length <= PAGE_SIZE) return null;
+    return <div className="mt-5 flex justify-center"><Pagination current={currentPage} pageSize={PAGE_SIZE} total={filteredResults.length} showSizeChanger={false} onChange={handlePageChange} /></div>;
   };
 
   return (
-    <>
+    <div className="mx-auto max-w-[1500px] space-y-6">
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-700 via-violet-600 to-fuchsia-600 p-7 text-white shadow-[0_24px_60px_rgb(109_40_217/.2)] sm:p-9"><div className="absolute -right-12 -top-14 text-[12rem] text-white/5"><HistoryOutlined /></div><div className="relative"><span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-[.18em]"><CheckCircleOutlined /> Kết quả đã lưu</span><h2 className="mt-4 text-3xl font-black sm:text-4xl">Nhìn lại để tiến bộ nhanh hơn</h2><p className="mt-3 max-w-2xl leading-7 text-indigo-100">Tìm bài đã làm, xem điểm và mở chi tiết từng câu để biết phần kiến thức cần củng cố.</p></div></section>
+      <section className="grid gap-3 sm:grid-cols-3"><div className="student-stat student-stat--blue"><span><HistoryOutlined /></span><div><p>Tổng bài đã làm</p><strong>{resultsPage?.content.length || 0}</strong><small>kết quả đã lưu</small></div></div><div className="student-stat student-stat--emerald"><span><TrophyOutlined /></span><div><p>Điểm cao nhất</p><strong>{resultsPage?.content.length ? Math.max(...resultsPage.content.map((item) => item.score)).toFixed(1) : "0.0"}</strong><small>trên thang điểm 10</small></div></div><div className="student-stat student-stat--violet"><span><CheckCircleOutlined /></span><div><p>Bài đạt yêu cầu</p><strong>{resultsPage?.content.filter((item) => item.score >= 5).length || 0}</strong><small>đạt từ 5 điểm</small></div></div></section>
       <Card>
-        <h3 className="text-xl font-bold text-slate-800 mb-4">
-          Lịch sử làm bài
-        </h3>
+        <h3 className="mb-1 text-xl font-bold text-slate-800">Tra cứu kết quả</h3>
+        <p className="mb-4 text-sm text-slate-500">Tìm và lọc theo tên bài, môn học hoặc mức điểm.</p>
+        <div className="mb-5 grid gap-3 rounded-2xl bg-slate-50 p-3 sm:grid-cols-[minmax(220px,1fr)_210px]">
+          <Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Tìm tên bài thi, môn học..." value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+          <Select size="large" value={scoreFilter} onChange={setScoreFilter} options={[{ value: "all", label: "Tất cả kết quả" }, { value: "excellent", label: "Tốt từ 8 điểm" }, { value: "pass", label: "Đạt từ 5 điểm" }, { value: "fail", label: "Chưa đạt dưới 5" }]} />
+        </div>
         {renderContent()}
         {renderPagination()}
       </Card>
@@ -176,7 +184,7 @@ const HistoryPage: React.FC = () => {
           onClose={() => setSelectedResult(null)}
         />
       )}
-    </>
+    </div>
   );
 };
 

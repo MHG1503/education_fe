@@ -1,115 +1,67 @@
 import React, { useState, useEffect, useRef } from "react";
 import Button from "./Button";
 import MathEditor, { type MathEditorRef } from "./MathEditor";
+import { AppstoreOutlined, ExperimentOutlined, FunctionOutlined, SearchOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { Empty, Input, Segmented } from "antd";
+import { FORMULA_TEMPLATES, type FormulaSubject } from "./formulaTemplates";
 
 interface MathEditorModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onInsert: (latex: string) => void;
+  onInsert: (latex: string, displayMode: "inline" | "block") => void;
+  insertLabel?: string;
 }
 
 const MathEditorModal: React.FC<MathEditorModalProps> = ({
   isOpen,
   onClose,
   onInsert,
+  insertLabel = "Chèn vào nội dung",
 }) => {
   const [latex, setLatex] = useState("");
-  const [activeTab, setActiveTab] = useState<"math" | "chem" | "phys" | "bio">(
-    "math"
-  );
+  const [displayMode, setDisplayMode] = useState<"inline" | "block">("inline");
+  const [activeTab, setActiveTab] = useState<FormulaSubject>("math");
+  const [search, setSearch] = useState("");
   const mathEditorRef = useRef<MathEditorRef>(null);
 
   useEffect(() => {
     if (isOpen) {
       setLatex("");
+      setDisplayMode("inline");
+      setSearch("");
     }
   }, [isOpen]);
 
   const handleInsertClick = () => {
     if (latex.trim()) {
-      onInsert(latex);
+      onInsert(latex, displayMode);
     }
     onClose();
   };
 
-  // Quick insert templates
-  const templates = {
-    math: [
-      { label: "Phân số", latex: "\\frac{a}{b}" },
-      { label: "Căn bậc 2", latex: "\\sqrt{x}" },
-      { label: "Căn bậc n", latex: "\\sqrt[n]{x}" },
-      { label: "Tích phân", latex: "\\int_{a}^{b} f(x)dx" },
-      { label: "Tổng", latex: "\\sum_{i=1}^{n} x_i" },
-      { label: "Lũy thừa", latex: "x^{n}" },
-      { label: "Chỉ số dưới", latex: "x_{i}" },
-      {
-        label: "Ma trận 2x2",
-        latex: "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}",
-      },
-    ],
-    chem: [
-      { label: "Mũi tên →", latex: "\\ce{->}" },
-      { label: "Cân bằng ⇌", latex: "\\ce{<=>}" },
-      { label: "Hai chiều ↔", latex: "\\ce{<->}" },
-      { label: "H₂O", latex: "\\ce{H2O}" },
-      { label: "H₂SO₄", latex: "\\ce{H2SO4}" },
-      { label: "NaCl", latex: "\\ce{NaCl}" },
-      { label: "CO₂", latex: "\\ce{CO2}" },
-      { label: "Fe²⁺", latex: "\\ce{Fe^{2+}}" },
-      { label: "SO₄²⁻", latex: "\\ce{SO4^{2-}}" },
-      { label: "OH⁻", latex: "\\ce{OH^{-}}" },
-      { label: "Nhiệt độ", latex: "\\ce{->[\\Delta]}" },
-      { label: "Xúc tác", latex: "\\ce{->[H2SO4]}" },
-    ],
-    phys: [
-      { label: "Vector v⃗", latex: "\\vec{v}" },
-      { label: "Vector F⃗", latex: "\\vec{F}" },
-      { label: "m/s", latex: "\\,\\mathrm{m/s}" },
-      { label: "m/s²", latex: "\\,\\mathrm{m/s^2}" },
-      { label: "Newton (N)", latex: "\\,\\mathrm{N}" },
-      { label: "Joule (J)", latex: "\\,\\mathrm{J}" },
-      { label: "Độ (°)", latex: "^\\circ" },
-      { label: "Sin θ", latex: "\\sin\\theta" },
-      { label: "Cos θ", latex: "\\cos\\theta" },
-      { label: "Omega (ω)", latex: "\\omega" },
-      { label: "Alpha (α)", latex: "\\alpha" },
-      { label: "Pi (π)", latex: "\\pi" },
-    ],
-    bio: [
-      { label: "ATP", latex: "\\ce{ATP}" },
-      { label: "ADP", latex: "\\ce{ADP}" },
-      { label: "DNA", latex: "\\ce{DNA}" },
-      { label: "RNA", latex: "\\ce{RNA}" },
-      { label: "NAD⁺", latex: "\\ce{NAD^{+}}" },
-      { label: "NADH", latex: "\\ce{NADH}" },
-      { label: "C₆H₁₂O₆", latex: "\\ce{C6H12O6}" },
-      { label: "6CO₂", latex: "\\ce{6CO2}" },
-      { label: "6H₂O", latex: "\\ce{6H2O}" },
-      { label: "O₂", latex: "\\ce{O2}" },
-    ],
-  };
-
   const insertTemplate = (template: string) => {
-    setLatex((prev) => prev + template);
-    // Focus back to editor
-    setTimeout(() => mathEditorRef.current?.toggleKeyboard(), 50);
+    mathEditorRef.current?.insert(template);
   };
 
   if (!isOpen) return null;
 
+  const query = search.trim().toLocaleLowerCase("vi");
+  const visibleTemplates = FORMULA_TEMPLATES[activeTab].filter((template) =>
+    `${template.category} ${template.label} ${template.hint ?? ""}`.toLocaleLowerCase("vi").includes(query),
+  );
+  const categories = [...new Set(visibleTemplates.map((template) => template.category))];
+
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4"
+      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-2 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col relative"
+        className="relative my-2 flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white p-4 shadow-xl sm:my-4 sm:max-h-[calc(100dvh-2rem)] sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between items-center border-b pb-3 mb-4">
-          <h3 className="text-xl font-bold text-slate-800">
-            Soạn thảo công thức
-          </h3>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b pb-3 mb-4">
+          <div><h3 className="text-xl font-bold text-slate-800">Tạo công thức</h3><p className="mt-1 text-sm text-slate-500">Chọn một mẫu bên dưới rồi điền số hoặc ký hiệu vào ô trống.</p></div>
           <button
             onClick={onClose}
             className="text-slate-500 hover:text-slate-800"
@@ -131,74 +83,101 @@ const MathEditorModal: React.FC<MathEditorModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-4 flex-1 overflow-y-auto">
+        <div className="min-h-0 min-w-0 space-y-4 flex-1 overflow-y-auto overscroll-contain pr-1">
           {/* Tabs */}
-          <div className="flex gap-2 border-b">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
-              { id: "math", label: "Toán" },
-              { id: "chem", label: "Hóa" },
-              { id: "phys", label: "Lý" },
-              { id: "bio", label: "Sinh" },
+              { id: "math", label: "Toán học", icon: <FunctionOutlined /> },
+              { id: "phys", label: "Vật lý", icon: <ThunderboltOutlined /> },
+              { id: "chem", label: "Hóa học", icon: <ExperimentOutlined /> },
+              { id: "bio", label: "Sinh học", icon: <AppstoreOutlined /> },
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`px-4 py-2 font-medium transition-colors ${
+                type="button"
+                className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2 font-semibold transition-colors ${
                   activeTab === tab.id
-                    ? "text-sky-600 border-b-2 border-sky-600"
-                    : "text-slate-600 hover:text-slate-800"
+                    ? "border-sky-500 bg-sky-50 text-sky-700"
+                    : "border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700"
                 }`}
               >
-                {tab.label}
+                {tab.icon}{tab.label}
               </button>
             ))}
           </div>
 
           {/* Quick Insert Templates */}
           <div>
-            <p className="text-sm text-slate-600 mb-2">Chèn nhanh:</p>
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-              {templates[activeTab].map((tmpl, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => insertTemplate(tmpl.latex)}
-                  className="px-3 py-2 text-sm border border-slate-300 rounded hover:bg-sky-50 hover:border-sky-500 transition-colors text-left"
-                  title={tmpl.latex}
-                >
-                  {tmpl.label}
-                </button>
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-semibold text-slate-700">1. Chọn dạng công thức</p>
+                <p className="text-xs text-slate-500">{FORMULA_TEMPLATES[activeTab].length} mẫu, được chia theo chủ đề</p>
+              </div>
+              <Input
+                allowClear
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                prefix={<SearchOutlined className="text-slate-400" />}
+                placeholder="Tìm phân số, vận tốc, ion..."
+                className="sm:max-w-xs"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {categories.map((category) => (
+                <React.Fragment key={category}>
+                  <div className="col-span-full mt-1 flex items-center gap-3">
+                    <span className="text-sm font-bold text-slate-700">{category}</span>
+                    <span className="h-px flex-1 bg-slate-200" />
+                  </div>
+                  {visibleTemplates.filter((template) => template.category === category).map((tmpl) => (
+                    <button
+                      key={`${tmpl.category}-${tmpl.label}`}
+                      onClick={() => insertTemplate(tmpl.latex)}
+                      type="button"
+                      className="group min-h-24 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-sky-400 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100"
+                    >
+                      <span className="block font-semibold text-slate-800 group-hover:text-sky-700">{tmpl.label}</span>
+                      <span className="mt-3 block text-center text-xl font-medium text-sky-700">{tmpl.visual}</span>
+                      {tmpl.hint && <span className="mt-1 block text-xs text-slate-500">{tmpl.hint}</span>}
+                    </button>
+                  ))}
+                </React.Fragment>
               ))}
             </div>
+            {visibleTemplates.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không tìm thấy mẫu phù hợp" />}
           </div>
 
           {/* Math Editor */}
           <div>
-            <p className="text-sm text-slate-600 mb-2">
-              Hoặc nhập trực tiếp LaTeX:
-            </p>
-            <MathEditor ref={mathEditorRef} value={latex} onChange={setLatex} />
+            <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"><p className="font-semibold text-slate-700">2. Điền nội dung vào công thức</p><span className="text-xs text-slate-500">Bàn phím công thức sẽ tự hiện khi bạn chạm vào vùng nhập</span></div>
+            <MathEditor ref={mathEditorRef} value={latex} onChange={setLatex} placeholder="Chạm vào đây để bắt đầu" />
           </div>
 
           {/* Preview */}
           {latex && (
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-md">
-              <p className="text-xs text-slate-500 mb-2">Preview:</p>
-              <div
-                className="text-center text-lg"
-                dangerouslySetInnerHTML={{
-                  __html: `\\[${latex}\\]`,
-                }}
-              />
+            <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-sky-700">3. Xem trước kết quả</p>
+                <span className="text-xs text-slate-500">Hiển thị giống khi vào câu hỏi</span>
+              </div>
+              <div className="flex min-h-16 items-center justify-center rounded-lg bg-white px-4 py-3 shadow-sm ring-1 ring-sky-100">
+                <MathEditor value={latex} onChange={() => undefined} readOnly className="pointer-events-none min-h-0 border-0! bg-transparent! p-0! text-center shadow-none! ring-0!" />
+              </div>
             </div>
           )}
+          <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <p className="mb-2 text-sm font-semibold text-slate-700">4. Chọn cách đặt trong câu</p>
+            <Segmented block value={displayMode} onChange={(value) => setDisplayMode(value as "inline" | "block")} options={[{ label: "Cùng dòng với chữ", value: "inline" }, { label: "Một dòng riêng", value: "block" }]} />
+          </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-4 mt-4 border-t">
+        <div className="flex shrink-0 flex-col-reverse gap-2 pt-4 mt-4 border-t sm:flex-row sm:justify-end">
           <Button type="button" variant="light" onClick={onClose}>
             Hủy
           </Button>
-          <Button type="button" onClick={handleInsertClick}>
-            Chèn công thức
+          <Button type="button" onClick={handleInsertClick} disabled={!latex.trim()}>
+            {insertLabel}
           </Button>
         </div>
       </div>

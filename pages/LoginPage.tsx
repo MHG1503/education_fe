@@ -4,6 +4,8 @@ import AuthLayout from "../layouts/AuthLayout";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import apiService from "../services/api";
+import { Alert } from "antd";
+import { LockOutlined, UserOutlined } from "@ant-design/icons";
 
 const LoginPage: React.FC = () => {
   const [username, setUsername] = useState("");
@@ -26,19 +28,15 @@ const LoginPage: React.FC = () => {
         );
       }
 
-      // Layout dashboard yêu cầu 'user' và 'token' trong localStorage
-      localStorage.setItem("token", loginData.token);
-      const userToStore = {
-        username: loginData.username,
-        role: loginData.role,
-      };
-      localStorage.setItem("user", JSON.stringify(userToStore));
-
       const userRole: string = loginData.role;
 
-      if (userRole === "USER") {
+      if (userRole === "STUDENT" || userRole === "USER") {
         navigate("/student");
-      } else if (userRole === "ADMIN") {
+      } else if (
+        userRole === "TEACHER" ||
+        userRole === "ADMIN" ||
+        userRole === "MANAGER"
+      ) {
         navigate("/teacher");
       } else {
         throw new Error(
@@ -64,29 +62,30 @@ const LoginPage: React.FC = () => {
       footerLinkText="Đăng ký"
       footerTo="/register"
     >
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <Input
           id="username"
-          label="Tên đăng nhập"
-          type="text"
+          label="Email"
+          type="email"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           required
-          variant="dark"
+          placeholder="Nhập email đã đăng ký"
+          prefix={<UserOutlined className="text-slate-400" />}
           autoComplete="username"
         />
 
         <div>
-          <div className="flex justify-between items-baseline mb-1">
+          <div className="mb-2 flex items-baseline justify-between">
             <label
               htmlFor="password"
-              className="block text-sm font-medium text-gray-200"
+              className="block text-sm font-semibold text-slate-700"
             >
               Mật khẩu
             </label>
-            <a href="#" className="text-sm text-sky-400 hover:underline">
-              Quên mật khẩu?
-            </a>
+            <span className="text-xs font-medium text-slate-500" title="Liên hệ giáo viên hoặc quản trị viên để được đặt lại mật khẩu">
+              Cần hỗ trợ? Liên hệ quản trị viên
+            </span>
           </div>
           <Input
             id="password"
@@ -94,20 +93,18 @@ const LoginPage: React.FC = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            variant="dark"
-            className="mt-0"
+            placeholder="Nhập mật khẩu"
+            prefix={<LockOutlined className="text-slate-400" />}
             autoComplete="current-password"
           />
         </div>
 
-        {error && (
-          <p className="text-red-400 text-sm text-center !mt-4">{error}</p>
-        )}
+        {error && <Alert type="error" showIcon message={error} />}
 
         <div>
           <Button
             type="submit"
-            className="w-full justify-center py-3"
+            className="h-12! w-full text-base!"
             disabled={isLoading}
           >
             {isLoading ? "Đang đăng nhập..." : "Đăng nhập"}

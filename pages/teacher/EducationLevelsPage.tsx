@@ -4,6 +4,10 @@ import Button from "../../components/Button";
 import apiService from "../../services/api";
 import type { EducationLevel, SaveEducationLevelRequest } from "../../types";
 import EducationLevelModal from "../../components/teacher/EducationLevelModal";
+import { Input, Pagination } from "antd";
+import { SearchOutlined } from "@ant-design/icons";
+
+const PAGE_SIZE = 8;
 
 const EducationLevelsPage: React.FC = () => {
   const [levels, setLevels] = useState<EducationLevel[]>([]);
@@ -11,6 +15,8 @@ const EducationLevelsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLevel, setEditingLevel] = useState<EducationLevel | null>(null);
+  const [keyword, setKeyword] = useState("");
+  const [page, setPage] = useState(1);
 
   const fetchLevels = useCallback(async () => {
     try {
@@ -79,15 +85,22 @@ const EducationLevelsPage: React.FC = () => {
 
   if (isLoading) return <p>Đang tải...</p>;
   if (error) return <p className="text-red-500">Lỗi: {error}</p>;
+  const normalizedKeyword = keyword.trim().toLocaleLowerCase("vi");
+  const filteredLevels = levels.filter((level) => `${level.name} ${level.code}`.toLocaleLowerCase("vi").includes(normalizedKeyword));
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filteredLevels.length / PAGE_SIZE)));
+  const visibleLevels = filteredLevels.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-3xl font-bold text-slate-800">Quản lý Cấp học</h2>
         <Button onClick={handleOpenCreateModal}>Thêm Cấp học</Button>
       </div>
+      <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+        <Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Lọc theo tên hoặc mã cấp học..." value={keyword} onChange={(event) => { setKeyword(event.target.value); setPage(1); }} className="max-w-lg" />
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {levels.map((level) => (
+        {visibleLevels.map((level) => (
           <Card
             key={level.id}
             className="group relative text-center p-6 hover:shadow-lg transition-shadow"
@@ -137,6 +150,7 @@ const EducationLevelsPage: React.FC = () => {
           </Card>
         ))}
       </div>
+      {filteredLevels.length > PAGE_SIZE && <div className="mt-6 flex justify-center"><Pagination current={safePage} pageSize={PAGE_SIZE} total={filteredLevels.length} showSizeChanger={false} onChange={setPage} /></div>}
       <EducationLevelModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}

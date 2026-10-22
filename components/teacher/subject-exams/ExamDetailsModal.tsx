@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import Button from "../../Button";
 import apiService from "../../../services/api";
 import type { Exam, RemoveQuestionsRequest } from "../../../types";
+import MathContent from "../../MathContent";
 
 interface ExamDetailsModalProps {
   isOpen: boolean;
@@ -40,12 +41,6 @@ const ExamDetailsModal: React.FC<ExamDetailsModalProps> = ({
     }
   }, [isOpen, examId]);
 
-  useEffect(() => {
-    if (examDetails && window.MathJax?.typesetPromise) {
-      window.MathJax.typesetPromise();
-    }
-  }, [examDetails]);
-
   const toggleQuestionForRemoval = (questionId: number) => {
     setQuestionsToRemove((prev) => {
       const newSet = new Set(prev);
@@ -82,11 +77,10 @@ const ExamDetailsModal: React.FC<ExamDetailsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-stretch justify-center overflow-hidden bg-slate-100"
     >
       <div
-        className="bg-white p-6 rounded-lg shadow-xl w-full max-w-3xl relative"
+        className="relative h-dvh w-full max-w-7xl overflow-y-auto bg-white p-4 shadow-2xl sm:p-6 xl:my-4 xl:h-[calc(100dvh-2rem)] xl:rounded-3xl xl:ring-1 xl:ring-slate-200"
         onClick={(e) => e.stopPropagation()}
       >
         {isLoading ? (
@@ -133,7 +127,7 @@ const ExamDetailsModal: React.FC<ExamDetailsModalProps> = ({
                     </Button>
                   )}
                 </div>
-                <div className="space-y-2 max-h-[50vh] overflow-y-auto p-1">
+                <div className="space-y-2 p-1">
                   {examDetails.questions.length > 0 ? (
                     examDetails.questions.map((q) => (
                       <div
@@ -150,10 +144,7 @@ const ExamDetailsModal: React.FC<ExamDetailsModalProps> = ({
                           checked={questionsToRemove.has(q.id)}
                           onChange={() => toggleQuestionForRemoval(q.id)}
                         />
-                        <div
-                          className="flex-1"
-                          dangerouslySetInnerHTML={{ __html: q.content }}
-                        ></div>
+                        <MathContent content={q.content} className="flex-1" />
                       </div>
                     ))
                   ) : (

@@ -1,182 +1,178 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import Card from "../../components/Card";
+import {
+  ArrowRightOutlined,
+  BookOutlined,
+  CheckCircleFilled,
+  ClockCircleOutlined,
+  CopyOutlined,
+  FireFilled,
+  ReadOutlined,
+  RocketOutlined,
+  SearchOutlined,
+  TeamOutlined,
+  TrophyFilled,
+} from "@ant-design/icons";
+import { App, Empty, Input, Pagination, Progress, Select, Skeleton } from "antd";
 import Button from "../../components/Button";
 import apiService from "../../services/api";
-import type { Exam, ExamResult } from "../../types";
+import { getExamStatus } from "../../services/examExport";
+import type { Exam, ExamResult, Student, Subject } from "../../types";
+
+const PAGE_SIZE = 6;
 
 interface DisplayExam extends Exam {
-  status: "completed" | "available" | "locked";
+  status: "completed" | "available" | "upcoming" | "closed";
   score?: number;
 }
 
+const subjectStyles = [
+  "from-blue-500 to-cyan-400",
+  "from-violet-500 to-fuchsia-400",
+  "from-emerald-500 to-teal-400",
+  "from-amber-500 to-orange-400",
+  "from-rose-500 to-pink-400",
+  "from-indigo-500 to-blue-500",
+];
+
 const StudentDashboard: React.FC = () => {
-  const [displayExams, setDisplayExams] = useState<DisplayExam[]>([]);
+  const [student, setStudent] = useState<Student | null>(null);
+  const [exams, setExams] = useState<DisplayExam[]>([]);
+  const [results, setResults] = useState<ExamResult[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<number | undefined>();
+  const [keyword, setKeyword] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const { message } = App.useApp();
 
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        setIsLoading(true);
-        // Fetch both exams and user's past results concurrently
-        const [examsResponse, resultsResponse] = await Promise.all([
-          apiService.exams.getList(1, 20), // Fetch first 20 exams
-          apiService.user.getMyExamResults(1, 100), // Fetch up to 100 recent results
-        ]);
-
-        const availableExams = examsResponse.content;
-        const userResults = resultsResponse.content;
-
-        // Create a map of completed exam IDs for quick lookup
-        const resultsMap = new Map<number, ExamResult>();
-        userResults.forEach((result) => {
-          resultsMap.set(result.exam.id, result);
-        });
-
-        // Combine the data to determine the status of each exam
-        const examsWithStatus: DisplayExam[] = availableExams.map((exam) => {
-          const result = resultsMap.get(exam.id);
-          if (result) {
-            return {
-              ...exam,
-              status: "completed",
-              score: result.score,
-            };
-          }
-          return {
-            ...exam,
-            status: "available", // For now, all non-completed exams are available
-          };
-        });
-
-        setDisplayExams(examsWithStatus);
-        setError(null);
-      } catch (err) {
-        if (err instanceof Error) {
-          setError(err.message);
-        } else {
-          setError("Đã xảy ra lỗi không xác định.");
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchDashboardData();
+  const loadDashboard = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const [examPage, resultPage, subjectPage, studentProfile] = await Promise.all([
+        apiService.exams.getAvailable({ pageNum: 1, pageSize: 100 }),
+        apiService.user.getMyExamResults(1, 100),
+        apiService.subjects.getList(0, 100),
+        apiService.students.getMe(),
+      ]);
+      const resultMap = new Map(resultPage.content.map((result) => [result.exam.id, result]));
+      setResults(resultPage.content);
+      setSubjects(subjectPage.content);
+      setStudent(studentProfile);
+      setExams(examPage.content.map((exam) => {
+        const result = resultMap.get(exam.id);
+        const examStatus = getExamStatus(exam);
+        const subject = exam.subject || subjectPage.content.find((item) => item.subjectName === exam.subjectName) || { id: 0, subjectName: exam.subjectName || "Môn học" };
+        return result
+          ? { ...exam, subject, status: "completed", score: result.score }
+          : { ...exam, subject, status: examStatus === "SCHEDULED" ? "upcoming" : examStatus === "CLOSED" ? "closed" : "available" };
+      }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể tải không gian học tập.");
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  const renderExamItem = (exam: DisplayExam) => {
-    let statusNode: React.ReactNode;
-    switch (exam.status) {
-      case "completed":
-        statusNode = (
-          <>
-            <p className="text-sm text-green-600">
-              Đã hoàn thành - Điểm: {exam.score}
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              as={Link}
-              to="/student/history"
-              className="rounded-full px-5 font-medium bg-slate-500 hover:bg-slate-600"
-            >
-              Xem lại
-            </Button>
-          </>
-        );
-        break;
-      case "available":
-        statusNode = (
-          <>
-            {/* FIX: Corrected property 'duration' to 'durationMinutes' to match the Exam type definition. */}
-            <p className="text-sm text-slate-500">
-              Thời gian: {exam.durationMinutes} phút
-            </p>
-            <Button
-              as={Link}
-              to={`/student/quiz/${exam.id}`}
-              size="sm"
-              className="rounded-full px-5 font-medium"
-            >
-              Làm bài
-            </Button>
-          </>
-        );
-        break;
-      case "locked":
-        statusNode = (
-          <>
-            <p className="text-sm text-slate-500">Chưa tới giờ làm bài</p>
-            <Button
-              size="sm"
-              disabled
-              className="rounded-full px-5 font-medium bg-gray-400 text-white"
-            >
-              Chưa mở
-            </Button>
-          </>
-        );
-        break;
-    }
+  useEffect(() => { void loadDashboard(); }, [loadDashboard]);
+  useEffect(() => { setPage(1); }, [keyword, selectedSubjectId]);
 
-    return (
-      <div
-        key={exam.id}
-        className={`flex items-center justify-between p-4 border rounded-lg transition-colors ${
-          exam.status === "completed" ? "bg-green-50" : "hover:bg-slate-50"
-        }`}
-      >
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h4 className="font-bold text-slate-700">{exam.title}</h4>
-            {exam.grade && (
-              <span className="px-2.5 py-1 text-xs font-semibold tracking-wide bg-indigo-100 text-indigo-800 rounded-full">
-                {/* FIX: The 'grade' object does not have 'subjectName'. Corrected to use 'gradeName'. */}
-                {exam.grade.gradeName}
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-slate-500">{exam.description}</p>
-        </div>
-        <div className="text-right space-y-1">{statusNode}</div>
-      </div>
-    );
-  };
+  const filteredExams = useMemo(() => {
+    const normalized = keyword.trim().toLocaleLowerCase("vi");
+    return exams.filter((exam) => {
+      const matchesSubject = !selectedSubjectId || exam.subject?.id === selectedSubjectId;
+      const haystack = `${exam.title} ${exam.description || ""} ${exam.subject?.subjectName || ""}`.toLocaleLowerCase("vi");
+      return matchesSubject && (!normalized || haystack.includes(normalized));
+    });
+  }, [exams, keyword, selectedSubjectId]);
 
-  const renderContent = () => {
-    if (isLoading) {
-      return (
-        <p className="text-center text-slate-500">
-          Đang tải danh sách bài kiểm tra...
-        </p>
-      );
-    }
-    if (error) {
-      return <p className="text-center text-red-500">Lỗi: {error}</p>;
-    }
-    if (displayExams.length === 0) {
-      return (
-        <p className="text-center text-slate-500">
-          Hiện tại chưa có bài kiểm tra nào được giao.
-        </p>
-      );
-    }
-    return <div className="space-y-4">{displayExams.map(renderExamItem)}</div>;
-  };
+  const metrics = useMemo(() => {
+    const scores = results.map((result) => result.score || 0);
+    const completed = scores.length;
+    const average = completed ? scores.reduce((sum, score) => sum + score, 0) / completed : 0;
+    const passed = scores.filter((score) => score >= 5).length;
+    return {
+      average,
+      completed,
+      passedPercent: completed ? Math.round((passed * 100) / completed) : 0,
+      available: exams.filter((exam) => exam.status === "available").length,
+      upcoming: exams.filter((exam) => exam.status === "upcoming").length,
+    };
+  }, [exams, results]);
+
+  const recentResults = useMemo(() => [...results].sort((a, b) => (b.finishedAt || "").localeCompare(a.finishedAt || "")).slice(0, 3), [results]);
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filteredExams.length / PAGE_SIZE)));
+  const visibleExams = filteredExams.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const session = JSON.parse(localStorage.getItem("user") || "{}") as { username?: string };
+  const displayName = student?.fullName || session.username || "bạn";
+
+  if (isLoading) return <div className="space-y-5"><Skeleton active paragraph={{ rows: 5 }} /><Skeleton active paragraph={{ rows: 9 }} /></div>;
+  if (error) return <div className="rounded-3xl border border-red-200 bg-red-50 p-8 text-center"><p className="font-bold text-red-700">Không thể tải trang chủ</p><p className="mt-1 text-sm text-red-600">{error}</p><Button className="mt-5" variant="danger" onClick={() => void loadDashboard()}>Thử lại</Button></div>;
 
   return (
-    <div>
-      <h2 className="text-3xl font-bold text-slate-800 mb-6">
-        Bài kiểm tra của bạn
-      </h2>
-      <Card>
-        <h3 className="text-xl font-bold text-slate-800 mb-4">
-          Danh sách bài kiểm tra
-        </h3>
-        {renderContent()}
-      </Card>
+    <div className="student-home mx-auto max-w-[1500px] space-y-6">
+      <section className="student-hero relative overflow-hidden rounded-[2rem] p-6 text-white shadow-[0_26px_70px_rgb(37_99_235/.24)] sm:p-8 lg:p-10">
+        <div className="student-hero__orb student-hero__orb--one" />
+        <div className="student-hero__orb student-hero__orb--two" />
+        <div className="relative grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-[.16em] text-blue-50"><FireFilled className="text-amber-300" /> Không gian học tập của bạn</span>
+            <h2 className="mt-4 max-w-3xl text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">Chào {displayName},<br /><span className="text-cyan-200">hôm nay mình học gì?</span></h2>
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-blue-100 sm:text-base">Đề mới, kết quả gần đây và tiến độ học tập được gom lại để bạn luôn biết bước tiếp theo.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button as={Link} to="/student/practice" variant="light" size="lg">Khám phá đề <ArrowRightOutlined /></Button>
+              <Button as={Link} to="/student/history" variant="ghost" size="lg" className="border border-white/30! text-white! hover:bg-white/10! hover:text-white!">Xem kết quả</Button>
+            </div>
+          </div>
+          <div className="rounded-3xl border border-white/20 bg-white/12 p-5 backdrop-blur-xl">
+            <div className="flex items-center justify-between"><span className="text-sm font-bold text-blue-100">Nhịp học của bạn</span><RocketOutlined className="text-2xl text-cyan-200" /></div>
+            <div className="mt-5 flex items-center gap-5"><Progress type="circle" percent={metrics.passedPercent} size={106} strokeColor={{ "0%": "#67e8f9", "100%": "#fbbf24" }} trailColor="rgba(255,255,255,.16)" format={(value) => <span className="font-black text-white">{value}%</span>} /><div><p className="text-3xl font-black">{metrics.average.toFixed(1)}</p><p className="text-sm text-blue-100">điểm trung bình</p><p className="mt-2 text-xs text-blue-200">{metrics.completed} bài đã hoàn thành</p></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section className={`student-class-card grid gap-5 rounded-3xl border p-5 sm:p-6 lg:grid-cols-[1fr_auto] lg:items-center ${student?.className ? "border-emerald-200 bg-emerald-50/80" : "border-amber-200 bg-amber-50/90"}`}>
+        <div className="flex min-w-0 items-start gap-4">
+          <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-xl ${student?.className ? "bg-emerald-600 text-white" : "bg-amber-500 text-white"}`}><TeamOutlined /></span>
+          <div className="min-w-0">
+            <p className={`text-xs font-extrabold uppercase tracking-[.16em] ${student?.className ? "text-emerald-700" : "text-amber-700"}`}>{student?.className ? "Lớp học hiện tại" : "Bạn chưa được xếp lớp"}</p>
+            <h3 className="mt-1 text-xl font-black text-slate-900">{student?.className ? `${student.classCode || ""} · ${student.className}` : "Gửi mã học sinh cho giáo viên"}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-600">{student?.className ? "Các đề hiển thị được giới hạn đúng theo lớp mà giáo viên đã phân công." : "Giáo viên sẽ tìm đúng mã này và thêm bạn vào lớp. Học sinh không thể tự tham gia lớp."}</p>
+          </div>
+        </div>
+        {student && <button type="button" onClick={() => void navigator.clipboard.writeText(student.code).then(() => message.success("Đã sao chép mã học sinh."))} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 font-mono text-sm font-black text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700"><span>{student.code}</span><CopyOutlined /></button>}
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: "Đề đang mở", value: metrics.available, hint: "sẵn sàng làm ngay", icon: <ReadOutlined />, tone: "student-stat--blue" },
+          { label: "Sắp diễn ra", value: metrics.upcoming, hint: "đề đã lên lịch", icon: <ClockCircleOutlined />, tone: "student-stat--amber" },
+          { label: "Đã hoàn thành", value: metrics.completed, hint: "kết quả đã lưu", icon: <CheckCircleFilled />, tone: "student-stat--emerald" },
+          { label: "Điểm trung bình", value: metrics.average.toFixed(1), hint: "trên thang điểm 10", icon: <TrophyFilled />, tone: "student-stat--violet" },
+        ].map((item) => <article key={item.label} className={`student-stat ${item.tone}`}><span>{item.icon}</span><div><p>{item.label}</p><strong>{item.value}</strong><small>{item.hint}</small></div></article>)}
+      </section>
+
+      {subjects.length > 0 && <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_40px_rgb(15_23_42/.05)] sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="student-eyebrow">Học theo môn</p><h3 className="mt-1 text-2xl font-black text-slate-900">Chọn một môn để bắt đầu</h3></div><Link to="/student/practice" className="font-bold text-blue-600 hover:text-blue-800">Xem tất cả <ArrowRightOutlined /></Link></div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">{subjects.slice(0, 6).map((subject, index) => {
+          const count = exams.filter((exam) => exam.subject?.id === subject.id && exam.status !== "closed").length;
+          return <button type="button" key={subject.id} onClick={() => { setSelectedSubjectId(subject.id); document.getElementById("student-exam-list")?.scrollIntoView({ behavior: "smooth" }); }} className="group rounded-2xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:-translate-y-1 hover:border-blue-200 hover:bg-white hover:shadow-lg"><span className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br text-lg text-white shadow-md ${subjectStyles[index % subjectStyles.length]}`}><BookOutlined /></span><strong className="mt-3 block truncate text-slate-900">{subject.subjectName}</strong><small className="text-slate-500">{count} đề có thể xem</small></button>;
+        })}</div>
+      </section>}
+
+      <section id="student-exam-list" className="scroll-mt-28 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_40px_rgb(15_23_42/.05)] sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><p className="student-eyebrow">Đề dành cho lớp của bạn</p><h3 className="mt-1 text-2xl font-black text-slate-900">Tiếp tục hành trình học tập</h3></div><div className="grid gap-3 sm:grid-cols-[minmax(230px,340px)_210px]"><Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Tìm tên đề, môn học..." value={keyword} onChange={(event) => setKeyword(event.target.value)} /><Select allowClear size="large" placeholder="Tất cả môn học" value={selectedSubjectId} onChange={setSelectedSubjectId} options={subjects.map((subject) => ({ value: subject.id, label: subject.subjectName }))} /></div></div>
+
+        {visibleExams.length ? <div className="mt-6 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">{visibleExams.map((exam, index) => <article key={exam.id} className="student-exam-card group">
+          <div className={`student-exam-card__cover bg-gradient-to-br ${subjectStyles[index % subjectStyles.length]}`}><BookOutlined /><span>{exam.subject?.subjectName || "Môn học"}</span></div>
+          <div className="flex flex-1 flex-col p-5"><div className="flex items-center justify-between gap-2"><span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${exam.status === "completed" ? "bg-emerald-100 text-emerald-700" : exam.status === "available" ? "bg-blue-100 text-blue-700" : exam.status === "upcoming" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{exam.status === "completed" ? "Đã hoàn thành" : exam.status === "available" ? "Đang mở" : exam.status === "upcoming" ? "Sắp diễn ra" : "Đã kết thúc"}</span><span className="text-xs font-semibold text-slate-500"><ClockCircleOutlined /> {exam.durationMinutes} phút</span></div><h4 className="mt-4 line-clamp-2 text-lg font-black text-slate-900 group-hover:text-blue-700">{exam.title}</h4><p className="mt-2 line-clamp-2 flex-1 text-sm leading-6 text-slate-500">{exam.description || "Đề ôn tập được giáo viên giao cho lớp."}</p><div className="mt-5 border-t border-slate-100 pt-4">{exam.status === "completed" ? <div className="flex items-center justify-between"><strong className="text-xl text-emerald-600">{exam.score?.toFixed(1)} điểm</strong><Button as={Link} to="/student/history" size="sm" variant="light">Xem lại</Button></div> : exam.status === "available" ? <Button as={Link} to={`/student/quiz/${exam.id}`} className="w-full" size="md">Bắt đầu làm bài <ArrowRightOutlined /></Button> : <p className="text-sm font-semibold text-slate-500">{exam.status === "upcoming" && exam.time ? `Mở lúc ${new Date(exam.time.replace(" ", "T")).toLocaleString("vi-VN")}` : "Đề đã đóng"}</p>}</div></div>
+        </article>)}</div> : <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-10"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={student?.className ? "Chưa có đề phù hợp với bộ lọc" : "Bạn sẽ thấy đề sau khi giáo viên thêm vào lớp"} /></div>}
+        {filteredExams.length > PAGE_SIZE && <div className="mt-6 flex justify-center border-t border-slate-100 pt-5"><Pagination current={safePage} pageSize={PAGE_SIZE} total={filteredExams.length} showSizeChanger={false} onChange={setPage} /></div>}
+      </section>
+
+      {recentResults.length > 0 && <section className="rounded-3xl bg-slate-950 p-5 text-white sm:p-6"><div className="flex items-end justify-between gap-3"><div><p className="text-xs font-extrabold uppercase tracking-[.16em] text-cyan-300">Hoạt động gần đây</p><h3 className="mt-1 text-2xl font-black">Những bài bạn vừa hoàn thành</h3></div><Link to="/student/history" className="hidden font-bold text-cyan-300 hover:text-cyan-200 sm:block">Xem lịch sử <ArrowRightOutlined /></Link></div><div className="mt-5 grid gap-3 lg:grid-cols-3">{recentResults.map((result) => <article key={result.id} className="rounded-2xl border border-white/10 bg-white/5 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate font-bold">{result.exam.title}</p><p className="mt-1 text-xs text-slate-400">{result.exam.subjectName} · {result.finishedAt ? new Date(result.finishedAt).toLocaleDateString("vi-VN") : "Đã nộp"}</p></div><strong className={`text-xl ${result.score >= 8 ? "text-emerald-300" : result.score >= 5 ? "text-cyan-300" : "text-amber-300"}`}>{result.score.toFixed(1)}</strong></div></article>)}</div></section>}
     </div>
   );
 };

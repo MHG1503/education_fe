@@ -1,4 +1,5 @@
 import { axiosClient } from "./axiosClient";
+import { clearSession, saveSession } from "./session";
 import type {
   LoginRequest,
   RegisterRequest,
@@ -12,6 +13,7 @@ import type {
   PagedResponse,
   Exam,
   SubmitExamRequest,
+  SubmissionReceipt,
   ExamResult,
   ExamResultDetail,
   SaveExamRequest,
@@ -24,8 +26,16 @@ import type {
   Option,
   SaveOptionRequest,
   UserProfile,
+  Student,
+  TeachingAssignment,
   EducationLevel,
   SaveEducationLevelRequest,
+  SchoolClass,
+  SaveSchoolClassRequest,
+  Teacher,
+  TeacherRegisterRequest,
+  SaveStudentRequest,
+  SaveTeacherRequest,
 } from "../types";
 
 // Helper function to enrich question data with a 'type' property
@@ -67,20 +77,21 @@ const api = {
   auth: {
     login: async (data: LoginRequest): Promise<LoginResponse> => {
       const res = await axiosClient.post("/auth/login", data);
-      console.log(res);
-      // FIX: The actual response data is in res.data. Return res.data to match LoginResponse type.
-      if (res.data.token) {
-        localStorage.setItem("token", res.data.token);
-      }
+      saveSession(res.data);
       return res.data;
     },
 
     register: async (data: RegisterRequest): Promise<RegisterResponse> => {
-      const res = await axiosClient.post("/auth/register", data);
+      const res = await axiosClient.post("/auth/student-register", data);
       return res.data;
     },
 
-    logout: () => localStorage.removeItem("token"),
+    registerTeacher: async (data: TeacherRegisterRequest): Promise<RegisterResponse> => {
+      const res = await axiosClient.post("/auth/teacher-register", data);
+      return res.data;
+    },
+
+    logout: clearSession,
   },
 
   // User Profile
@@ -88,6 +99,9 @@ const api = {
     getProfile: async (): Promise<UserProfile> => {
       const res = await axiosClient.get("/user/profile");
       return res.data;
+    },
+    changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
+      await axiosClient.post("/user/change-password", { currentPassword, newPassword });
     },
     getMyExamResults: async (
       pageNum = 1,
@@ -175,8 +189,14 @@ const api = {
       }
       return res.data;
     },
-    submitExam: async (data: SubmitExamRequest): Promise<void> => {
-      await axiosClient.post("/user/submit_exam", data);
+    submitExam: async (data: SubmitExamRequest): Promise<SubmissionReceipt> => {
+      const response = await axiosClient.post<SubmissionReceipt>("/user/submit_exam", data);
+      return response.data;
+    },
+
+    getSubmissionStatus: async (submissionId: number): Promise<SubmissionReceipt> => {
+      const response = await axiosClient.get<SubmissionReceipt>(`/user/submissions/${submissionId}`);
+      return response.data;
     },
     delete: async (id: number): Promise<void> => {
       await axiosClient.delete(`/exam_result/delete?id=${id}`);
@@ -185,6 +205,21 @@ const api = {
 
   // Exams (Students & Teachers)
   exams: {
+    getAvailable: async (params: {
+      pageNum?: number;
+      pageSize?: number;
+      subjectId?: number;
+      keyword?: string;
+    }): Promise<PagedResponse<Exam>> => {
+      const query = new URLSearchParams({
+        pageNum: String(Math.max((params.pageNum || 1) - 1, 0)),
+        pageSize: String(params.pageSize || 20),
+      });
+      if (params.subjectId) query.set("subjectId", String(params.subjectId));
+      if (params.keyword?.trim()) query.set("keyword", params.keyword.trim());
+      const res = await axiosClient.get(`/exams/available?${query.toString()}`);
+      return res.data;
+    },
     getList: async (
       pageNum = 1,
       pageSize = 10
@@ -205,6 +240,14 @@ const api = {
       return res.data;
     },
 
+    getAvailableDetail: async (id: number): Promise<Exam> => {
+      const res = await axiosClient.get(`/exams/available/detail?id=${id}`);
+      if (res.data?.questions) {
+        res.data.questions = res.data.questions.map(_enrichQuestion);
+      }
+      return res.data;
+    },
+
     getListBySubject: async (
       subjectId: number,
       pageNum = 1,
@@ -214,7 +257,6 @@ const api = {
       const res = await axiosClient.get(
         `/exams/list?subjectId=${subjectId}&pageNum=${apiPageNum}&pageSize=${pageSize}`
       );
-      console.log("Dữ liệu nhận được từ API GET /exams/list:", res.data);
       return res.data;
     },
 
@@ -284,7 +326,6 @@ const api = {
       const res = await axiosClient.get(
         `/questions/list?${queryParams.toString()}`
       );
-      console.log(res.data);
       // Enrich questions with type for UI consistency
       if (res.data && res.data.content) {
         res.data.content = res.data.content.map(_enrichQuestion);
@@ -325,6 +366,12 @@ const api = {
       });
       return res.data; // Backend returns a string message
     },
+    downloadWordTemplate: async (): Promise<void> => {
+      const res = await axiosClient.get("/questions/template/word", { responseType: "blob" });
+      const url = URL.createObjectURL(res.data);
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = "mau-import-cau-hoi.docx"; anchor.click();
+      URL.revokeObjectURL(url);
+    },
   },
 
   // Grades (Teachers)
@@ -348,7 +395,7 @@ const api = {
       return res.data;
     },
     delete: async (id: number): Promise<void> => {
-      await axiosClient.delete(`/grades/remove?id=${id}`);
+      await axiosClient.delete(`/grades/delete?id=${id}`);
     },
     assignSubject: async (data: AssignSubjectToGradeRequest): Promise<void> => {
       await axiosClient.post("/grades/assign-subject", data);
@@ -379,6 +426,91 @@ const api = {
     },
   },
 
+  school_classes: {
+    getList: async (pageNum = 1, pageSize = 20): Promise<PagedResponse<SchoolClass>> => {
+      const res = await axiosClient.get(`/school_class/list?pageNum=${Math.max(pageNum - 1, 0)}&pageSize=${pageSize}`);
+      return res.data;
+    },
+    getDetail: async (id: number): Promise<SchoolClass> => {
+      const res = await axiosClient.get(`/school_class/detail?id=${id}`);
+      return res.data;
+    },
+    save: async (data: SaveSchoolClassRequest): Promise<SchoolClass> => {
+      const res = await axiosClient.post("/school_class/save", data);
+      return res.data;
+    },
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/school_class/delete?id=${id}`);
+    },
+  },
+
+  teachers: {
+    getList: async (pageNum = 1, pageSize = 100, keyword = ""): Promise<PagedResponse<Teacher>> => {
+      const query = new URLSearchParams({
+        pageNum: String(Math.max(pageNum - 1, 0)),
+        pageSize: String(pageSize),
+      });
+      if (keyword.trim()) query.set("keyword", keyword.trim());
+      const res = await axiosClient.get(`/teachers/list?${query.toString()}`);
+      return res.data;
+    },
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/teachers/delete?id=${id}`);
+    },
+    save: async (data: SaveTeacherRequest): Promise<Teacher> => {
+      const res = await axiosClient.post("/teachers/save", data);
+      return res.data;
+    },
+  },
+
+  students: {
+    getMe: async (): Promise<Student> => {
+      const res = await axiosClient.get("/user/student-profile");
+      return res.data;
+    },
+    lookupByCode: async (code: string): Promise<Student> => {
+      const res = await axiosClient.get(`/students/lookup?code=${encodeURIComponent(code.trim())}`);
+      return res.data;
+    },
+    getList: async (params: { classId?: number; keyword?: string; pageNum?: number; pageSize?: number } = {}): Promise<PagedResponse<Student>> => {
+      const query = new URLSearchParams({
+        pageNum: String(params.pageNum ?? 0),
+        pageSize: String(params.pageSize ?? 100),
+      });
+      if (params.classId != null) query.set("classId", String(params.classId));
+      if (params.keyword?.trim()) query.set("keyword", params.keyword.trim());
+      const res = await axiosClient.get(`/students/list?${query.toString()}`);
+      return res.data;
+    },
+    assignManyToClass: async (classId: number, studentIds: number[]): Promise<void> => {
+      await axiosClient.post("/students/assign-students-class", { classId, studentIds });
+    },
+    save: async (data: SaveStudentRequest): Promise<Student> => {
+      const res = await axiosClient.post("/students/save", data);
+      return res.data;
+    },
+    removeFromClass: async (classId: number, studentId: number): Promise<void> => {
+      await axiosClient.post("/students/remove-student-from-class", { classId, studentId });
+    },
+    delete: async (id: number): Promise<void> => {
+      await axiosClient.delete(`/students/delete?id=${id}`);
+    },
+  },
+
+  teaching_assignments: {
+    getByClass: async (classId: number): Promise<TeachingAssignment[]> => {
+      const res = await axiosClient.get(`/teaching-assignments/class?classId=${classId}`);
+      return res.data;
+    },
+    create: async (teacherId: number, subjectId: number, classId: number): Promise<TeachingAssignment> => {
+      const res = await axiosClient.post("/teaching-assignments/create", { teacherId, subjectId, classId });
+      return res.data;
+    },
+    delete: async (teacherId: number, subjectId: number, classId: number): Promise<void> => {
+      await axiosClient.delete(`/teaching-assignments/delete?teacherId=${teacherId}&subjectId=${subjectId}&classId=${classId}`);
+    },
+  },
+
   // Options (Teachers)
   options: {
     save: async (data: SaveOptionRequest): Promise<Option> => {
@@ -386,7 +518,7 @@ const api = {
       return res.data;
     },
     delete: async (id: number): Promise<void> => {
-      await axiosClient.delete(`/options/remove?id=${id}`);
+      await axiosClient.delete(`/options/delete?id=${id}`);
     },
   },
 };
@@ -402,12 +534,17 @@ const apiService = {
     getListByUser: api.exam_results.getListByUser,
     getDetailByAdmin: api.exam_results.getDetailByAdmin,
     submitExam: api.exam_results.submitExam,
+    getSubmissionStatus: api.exam_results.getSubmissionStatus,
     delete: api.exam_results.delete,
   },
   subjects: api.subjects,
   questions: api.questions,
   grades: api.grades,
   education_levels: api.education_levels,
+  school_classes: api.school_classes,
+  teachers: api.teachers,
+  students: api.students,
+  teaching_assignments: api.teaching_assignments,
   options: api.options,
 };
 

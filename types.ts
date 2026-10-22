@@ -7,11 +7,17 @@ export interface PagedResponse<T> {
 }
 
 // User & Auth
-export type Role = "USER" | "ADMIN"; // Assuming student is USER, teacher is ADMIN
+export type Role =
+  | "STUDENT"
+  | "TEACHER"
+  | "ADMIN"
+  | "USER"
+  | "MANAGER";
 
 export interface User {
   id: number;
   username: string;
+  fullname?: string | null;
   email: string;
   role: Role;
 }
@@ -31,7 +37,10 @@ export interface LoginRequest {
 }
 
 export interface LoginResponse {
+  id: number;
   token: string;
+  refreshToken: string;
+  expiresIn: number;
   username: string;
   role: Role;
 }
@@ -40,10 +49,22 @@ export interface RegisterRequest {
   username?: string;
   email?: string;
   password?: string;
+  fullName?: string;
 }
 
 export interface RegisterResponse {
-  message: string;
+  username: string;
+  email: string;
+  role: Role;
+  studentCode?: string | null;
+}
+
+export interface TeacherRegisterRequest {
+  username: string;
+  fullName: string;
+  phone?: string;
+  email: string;
+  password: string;
 }
 
 // Education Level
@@ -99,6 +120,73 @@ export interface RemoveSubjectFromGradeRequest {
   subjectId: number;
 }
 
+export interface SchoolClass {
+  id: number;
+  code: string;
+  name: string;
+  gradeId: number;
+  gradeName: string;
+  homeroomTeacherId: number;
+  homeroomTeacherName: string;
+}
+
+export interface SaveSchoolClassRequest {
+  id?: number | null;
+  code: string;
+  name: string;
+  gradeId: number;
+  teacherId?: number;
+}
+
+export interface Teacher {
+  id: number;
+  fullName: string;
+  email: string;
+  phone: string;
+}
+
+export interface SaveTeacherRequest {
+  id: number;
+  fullName: string;
+  email: string;
+  phone?: string;
+}
+
+export interface Student {
+  id: number;
+  code: string;
+  fullName: string;
+  gender: string | null;
+  dob: string | null;
+  phone: string | null;
+  parentPhone: string | null;
+  classId: number | null;
+  classCode: string | null;
+  className: string | null;
+}
+
+export interface SaveStudentRequest {
+  id?: number;
+  classId: number;
+  userId?: number;
+  fullName: string;
+  gender?: string;
+  dob?: string;
+  phone?: string;
+  parentPhone?: string;
+}
+
+export interface TeachingAssignment {
+  id: number;
+  teacherId: number;
+  teacherName: string;
+  subjectId: number;
+  subjectName: string;
+  classId: number;
+  classCode: string;
+  className: string;
+}
+
 // Question & Option
 export type QuestionType = "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
 
@@ -126,6 +214,7 @@ export interface Question {
   options: Option[];
   level?: string;
   mark?: number;
+  createdBy?: string | null;
 }
 
 export interface SaveQuestionRequest {
@@ -169,12 +258,16 @@ export interface Exam {
   description: string;
   durationMinutes: number; // Renamed from 'duration'
   subject: Subject;
+  subjectName?: string;
   questions: Question[];
   time?: string;
   totalMarks?: number;
   isPublished?: boolean;
   publishedYear?: number;
   grade?: Omit<Grade, "subjects">;
+  gradeName?: string;
+  classId?: number | null;
+  className?: string | null;
 }
 
 export interface SaveExamRequest {
@@ -188,6 +281,7 @@ export interface SaveExamRequest {
   totalMarks?: number;
   isPublished?: boolean;
   gradeId?: number;
+  classId?: number;
 }
 
 export interface AssignQuestionsRequest {
@@ -213,6 +307,13 @@ export interface SubmitExamRequest {
   finishedAt: string;
 }
 
+export interface SubmissionReceipt {
+  submissionId: number;
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+  score: number | null;
+  message: string;
+}
+
 export interface ExamSummary {
   id: number;
   title: string;
@@ -223,11 +324,14 @@ export interface ExamSummary {
   isPublished?: boolean;
   gradeName: string | null;
   subjectName: string;
+  classId?: number | null;
+  className?: string | null;
 }
 
 export interface ExamResult {
   id: number;
   user: User;
+  studentCode?: string | null;
   exam: ExamSummary;
   score: number;
   startedAt: string | null;

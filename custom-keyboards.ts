@@ -106,6 +106,5 @@ export function registerCustomKeyboards() {
     // Thêm các keyboard tùy chỉnh
     // Note: MathLive không có API trực tiếp để add layouts,
     // nhưng bạn có thể customize qua customVirtualKeyboardLayers
-    console.log("Custom keyboards registered");
   }
 }

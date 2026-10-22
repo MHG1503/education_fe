@@ -1,89 +1,22 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { MenuOutlined, CloseOutlined } from "@ant-design/icons";
 import Button from "./Button";
+import BrandMark from "./BrandMark";
 
 const Header: React.FC = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
-
-  const handleScrollTo = (id: string) => {
-    // Function to perform the scroll
-    const scroll = () => {
-      const element = document.getElementById(id);
-      element?.scrollIntoView({ behavior: "smooth", block: "start" });
-    };
-
-    // If not on the homepage, navigate first, then scroll.
-    if (location.pathname !== "/") {
-      navigate("/");
-      // Use a timeout to ensure the DOM has updated after navigation
-      setTimeout(scroll, 100);
-    } else {
-      // If already on the homepage, just scroll
-      scroll();
-    }
-  };
-
-  return (
-    <header className="bg-white/80 backdrop-blur-lg shadow-sm sticky top-0 z-50">
-      <div className="container mx-auto px-6 py-4 flex justify-between items-center">
-        <Link to="/" className="flex items-center space-x-3">
-          <img
-            src="/image/logo.jpg"
-            alt="Logo Luyện Thi"
-            className="w-8 h-8 object-contain"
-          />
-          <span className="text-xl font-bold text-slate-800">Luyện Thi</span>
-        </Link>
-        <nav className="hidden md:flex items-center space-x-8">
-          <Link
-            to="/"
-            className="text-gray-600 hover:text-sky-600 transition-colors duration-300"
-          >
-            Trang chủ
-          </Link>
-          <button
-            onClick={() => handleScrollTo("gioi-thieu")}
-            className="text-gray-600 hover:text-sky-600 transition-colors duration-300 bg-transparent border-none cursor-pointer p-0 font-sans text-base"
-            style={{ fontFamily: "'Inter', sans-serif" }}
-          >
-            Giới thiệu
-          </button>
-          <a
-            href="#"
-            className="text-gray-600 hover:text-sky-600 transition-colors duration-300"
-          >
-            Khóa học
-          </a>
-          <a
-            href="#"
-            className="text-gray-600 hover:text-sky-600 transition-colors duration-300"
-          >
-            Liên hệ
-          </a>
-        </nav>
-        <div className="flex items-center space-x-4">
-          <Button
-            as={Link}
-            to="/login"
-            variant="ghost"
-            size="md"
-            className="py-2.5 px-5 font-medium"
-          >
-            Đăng nhập
-          </Button>
-          <Button
-            as={Link}
-            to="/register"
-            size="md"
-            className="rounded-full py-2.5 px-5 font-medium"
-          >
-            Đăng ký
-          </Button>
-        </div>
-      </div>
-    </header>
-  );
+  const location = useLocation(); const navigate = useNavigate(); const [open,setOpen]=useState(false);
+  const scrollTo = (id:string) => { const run=()=>document.getElementById(id)?.scrollIntoView({behavior:"smooth"}); if(location.pathname!=="/"){navigate("/");setTimeout(run,100)}else run(); setOpen(false); };
+  const nav = <>{[["mon-hoc","Môn học"],["lo-trinh","Lộ trình ôn tập"],["gioi-thieu","Về chúng tôi"]].map(([id,label])=><button key={id} onClick={()=>scrollTo(id)} className="home-nav-link">{label}</button>)}</>;
+  return <header className="home-header">
+    <div className="home-topline"><div className="home-container flex justify-between"><span>Học thật • Thi thật • Tiến bộ mỗi ngày</span><span className="hidden sm:inline">Hỗ trợ: 1900 123 456</span></div></div>
+    <div className="home-container flex h-20 items-center justify-between gap-4">
+      <Link to="/" className="flex items-center gap-3"><BrandMark className="h-12 w-12"/><div><b className="block text-xl text-[#12325b]">LEARNOVA</b><small className="text-slate-500">Nền tảng kiểm tra số, khơi nguồn tự học</small></div></Link>
+      <nav className="hidden items-center gap-7 lg:flex">{nav}</nav>
+      <div className="hidden items-center gap-2 sm:flex"><Button as={Link} to="/login" variant="ghost">Đăng nhập</Button><Button as={Link} to="/register">Đăng ký miễn phí</Button></div>
+      <button className="rounded-xl border border-slate-200 p-2.5 lg:hidden" onClick={()=>setOpen(!open)} aria-label="Mở menu">{open?<CloseOutlined/>:<MenuOutlined/>}</button>
+    </div>
+    {open&&<div className="border-t bg-white p-4 lg:hidden"><nav className="flex flex-col items-stretch gap-2">{nav}<Button as={Link} to="/login" variant="light">Đăng nhập</Button><Button as={Link} to="/register">Đăng ký miễn phí</Button></nav></div>}
+  </header>;
 };
-
 export default Header;

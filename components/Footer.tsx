@@ -6,15 +6,15 @@ const Footer: React.FC = () => {
       <div className="container mx-auto px-6 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           <div className="md:col-span-1">
-            <h3 className="text-xl font-bold text-white mb-4">Luyện Thi</h3>
+            <h3 className="text-xl font-bold text-white mb-4">LEARNOVA</h3>
             <p>
-              Nền tảng học và thi trực tuyến hàng đầu cho học sinh Việt Nam.
+              Nền tảng kiểm tra số, khơi nguồn tự học cho học sinh Việt Nam.
             </p>
             <p className="mt-4">
               <strong>Hotline:</strong> 1900 123 456
             </p>
             <p>
-              <strong>Email:</strong> support@luyenthi.vn
+              <strong>Email:</strong> support@learnova.vn
             </p>
           </div>
           <div>
@@ -118,7 +118,7 @@ const Footer: React.FC = () => {
           </div>
         </div>
         <div className="mt-10 border-t border-slate-700 pt-8 text-center text-slate-400">
-          <p>&copy; 2024 Luyện Thi. All rights reserved.</p>
+          <p>&copy; 2026 LEARNOVA. All rights reserved.</p>
         </div>
       </div>
     </footer>

@@ -1,4 +1,5 @@
 import React from "react";
+import { Card as AntCard } from "antd";
 
 interface CardProps {
   children: React.ReactNode;
@@ -6,9 +7,7 @@ interface CardProps {
 }
 
 const Card: React.FC<CardProps> = ({ children, className = "" }) => {
-  const baseStyles = "bg-white p-6 rounded-lg shadow-md";
-  const combinedClassName = `${baseStyles} ${className}`;
-  return <div className={combinedClassName}>{children}</div>;
+  return <AntCard className={`app-card min-w-0 ${className}`}>{children}</AntCard>;
 };
 
 export default Card;

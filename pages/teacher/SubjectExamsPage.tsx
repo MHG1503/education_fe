@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import Card from "../../components/Card";
 import apiService from "../../services/api";
-import type { Subject, Question, PagedResponse } from "../../types";
+import type { Subject, Question, PagedResponse, QuestionType } from "../../types";
 
 import QuestionList from "../../components/teacher/subject-exams/QuestionList";
 import QuestionModal from "../../components/teacher/subject-exams/QuestionModal";
@@ -28,6 +28,10 @@ const SubjectExamsPage: React.FC = () => {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const [searchKeyword, setSearchKeyword] = useState("");
+  const [debouncedKeyword, setDebouncedKeyword] = useState("");
+  const [typeFilter, setTypeFilter] = useState<QuestionType | "all">("all");
+  const [levelFilter, setLevelFilter] = useState("all");
+  const requestSequence = useRef(0);
 
   const fetchData = useCallback(async () => {
     if (isNaN(subjectId)) {
@@ -35,6 +39,7 @@ const SubjectExamsPage: React.FC = () => {
       setIsLoading(false);
       return;
     }
+    const requestId = ++requestSequence.current;
     try {
       setIsLoading(true);
       const [subjectData, questionsData] = await Promise.all([
@@ -43,17 +48,28 @@ const SubjectExamsPage: React.FC = () => {
           subjectId,
           pageNum: currentPage - 1,
           pageSize: 10,
-          keyword: searchKeyword,
+          keyword: debouncedKeyword,
+          type: typeFilter === "all" ? undefined : typeFilter,
+          level: levelFilter === "all" ? undefined : levelFilter,
         }),
       ]);
-      setSubject(subjectData);
-      setQuestionsPage(questionsData);
+      if (requestId === requestSequence.current) {
+        setSubject(subjectData);
+        setQuestionsPage(questionsData);
+        setError(null);
+      }
     } catch (err) {
-      if (err instanceof Error) setError(err.message);
+      if (requestId === requestSequence.current && err instanceof Error) setError(err.message);
     } finally {
-      setIsLoading(false);
+      if (requestId === requestSequence.current) setIsLoading(false);
     }
-  }, [subjectId, searchKeyword, currentPage]);
+  }, [subjectId, debouncedKeyword, currentPage, typeFilter, levelFilter]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedKeyword(searchKeyword.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [searchKeyword]);
+  useEffect(() => { setCurrentPage(1); }, [levelFilter, debouncedKeyword, typeFilter]);
 
   useEffect(() => {
     fetchData();
@@ -81,7 +97,7 @@ const SubjectExamsPage: React.FC = () => {
     if (!questionsPage || questionsPage.totalPages <= 1) return null;
 
     return (
-      <div className="mt-4 flex justify-between items-center">
+      <div className="mt-4 grid grid-cols-2 items-center gap-3 sm:grid-cols-3">
         <Button
           onClick={() => handlePageChange(currentPage - 1)}
           disabled={currentPage === 1}
@@ -90,7 +106,7 @@ const SubjectExamsPage: React.FC = () => {
         >
           Trang trước
         </Button>
-        <span className="text-sm text-slate-600">
+        <span className="col-span-2 row-start-1 text-center text-sm text-slate-600 sm:col-span-1 sm:col-start-2">
           Trang {currentPage} / {questionsPage.totalPages}
         </span>
         <Button
@@ -105,7 +121,7 @@ const SubjectExamsPage: React.FC = () => {
     );
   };
 
-  if (isLoading) return <p>Đang tải dữ liệu...</p>;
+  if (isLoading && !questionsPage) return <p>Đang tải dữ liệu...</p>;
   if (error) return <p className="text-red-500">Lỗi: {error}</p>;
 
   const questions = questionsPage?.content || [];
@@ -114,12 +130,12 @@ const SubjectExamsPage: React.FC = () => {
     <div className="space-y-6">
       <nav className="text-sm text-slate-500">
         <Link to="/teacher/exams" className="hover:underline">
-          Ngân hàng câu hỏi
+          Kho câu hỏi
         </Link>{" "}
         &gt; <span>{subject?.subjectName}</span>
       </nav>
       <h2 className="text-3xl font-bold text-slate-800">
-        Ngân hàng câu hỏi: {subject?.subjectName}
+        Kho câu hỏi môn {subject?.subjectName}
       </h2>
 
       <div>
@@ -127,8 +143,14 @@ const SubjectExamsPage: React.FC = () => {
           <QuestionList
             questions={questions}
             totalQuestions={questionsPage?.totalElements || 0}
+            startIndex={(currentPage - 1) * 10}
             searchKeyword={searchKeyword}
             onSearchChange={setSearchKeyword}
+            typeFilter={typeFilter}
+            onTypeFilterChange={setTypeFilter}
+            levelFilter={levelFilter}
+            onLevelFilterChange={setLevelFilter}
+            loading={isLoading}
             onOpenImportModal={() => setIsImportModalOpen(true)}
             onOpenCreateModal={() => {
               setEditingQuestionId(null);

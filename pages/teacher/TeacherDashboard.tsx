@@ -1,176 +1,141 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import Card from "../../components/Card";
+import { Alert, Button, Skeleton, Tag } from "antd";
+import {
+  BarChartOutlined,
+  CalendarOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  FileAddOutlined,
+  FileDoneOutlined,
+  FormOutlined,
+  ReadOutlined,
+  RightOutlined,
+  TeamOutlined,
+  UserDeleteOutlined,
+} from "@ant-design/icons";
 import apiService from "../../services/api";
-import type { ExamResult } from "../../types";
+import type { Exam, ExamResult, SchoolClass } from "../../types";
 
-interface DashboardStats {
-  classes: number;
-  exams: number;
-  submissions: number;
-  users: number;
-}
-
-const StatCard: React.FC<{
-  title: string;
-  value: number;
-  isLoading: boolean;
-}> = ({ title, value, isLoading }) => (
-  <Card>
-    <h3 className="text-lg font-semibold text-slate-600">{title}</h3>
-    {isLoading ? (
-      <div className="mt-2 h-9 w-1/3 bg-slate-200 animate-pulse rounded-md"></div>
-    ) : (
-      <p className="text-3xl font-bold text-sky-600 mt-2">
-        {value.toLocaleString("vi-VN")}
-      </p>
-    )}
-  </Card>
-);
+const examStatus = (exam: Exam) => {
+  if (!exam.isPublished) return "draft";
+  if (!exam.time) return "published";
+  const start = new Date(exam.time);
+  const end = new Date(start.getTime() + (exam.durationMinutes || 0) * 60_000);
+  const now = new Date();
+  return now < start ? "scheduled" : now <= end ? "open" : "ended";
+};
 
 const TeacherDashboard: React.FC = () => {
-  const [stats, setStats] = useState<DashboardStats>({
-    classes: 0,
-    exams: 0,
-    submissions: 0,
-    users: 0,
-  });
-  const [recentResults, setRecentResults] = useState<ExamResult[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [results, setResults] = useState<ExamResult[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        setIsLoading(true);
-        const [
-          gradesResponse,
-          examsResponse,
-          resultsResponse,
-          usersResponse,
-          recentResultsResponse,
-        ] = await Promise.all([
-          apiService.grades.getList(1, 1),
-          apiService.exams.getList(1, 1),
-          apiService.exam_results.getList(1, 1),
-          apiService.user.getList({ pageNum: 1, pageSize: 1 }),
-          apiService.exam_results.getList(1, 5), // Fetch 5 most recent results
-        ]);
-
-        setStats({
-          classes: gradesResponse.totalElements,
-          exams: examsResponse.totalElements,
-          submissions: resultsResponse.totalElements,
-          users: usersResponse.totalElements,
-        });
-
-        setRecentResults(recentResultsResponse.content);
-        setError(null);
-      } catch (err) {
-        if (err instanceof Error) {
-          setError(err.message);
-        } else {
-          setError("Đã xảy ra lỗi không xác định khi tải dữ liệu.");
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchDashboardData();
+    Promise.all([
+      apiService.school_classes.getList(1, 100),
+      apiService.exams.getList(1, 100),
+      apiService.exam_results.getList(1, 100),
+    ])
+      .then(([classPage, examPage, resultPage]) => {
+        setClasses(classPage.content);
+        setExams(examPage.content);
+        setResults(resultPage.content);
+      })
+      .catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : "Không thể tải dữ liệu tổng quan."),
+      )
+      .finally(() => setLoading(false));
   }, []);
 
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return "N/A";
-    return new Date(dateString).toLocaleString("vi-VN", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  if (error) {
-    return (
-      <Card>
-        <h3 className="text-xl font-bold text-red-600">Lỗi</h3>
-        <p className="text-slate-600">{error}</p>
-      </Card>
-    );
-  }
+  const summary = useMemo(
+    () => ({
+      classes: classes.length,
+      scheduled: exams.filter((exam) => examStatus(exam) === "scheduled").length,
+      open: exams.filter((exam) => examStatus(exam) === "open").length,
+      submissions: results.length,
+      needSupport: results.filter((result) => result.score < 5).length,
+    }),
+    [classes, exams, results],
+  );
+  const schedule = useMemo(
+    () =>
+      exams
+        .filter((exam) => exam.time && ["scheduled", "open"].includes(examStatus(exam)))
+        .sort((first, second) => new Date(first.time!).getTime() - new Date(second.time!).getTime())
+        .slice(0, 5),
+    [exams],
+  );
+  const cards = [
+    ["Lớp đang dạy", summary.classes, "Lớp học trong phạm vi phụ trách", <TeamOutlined />, "sky"],
+    ["Đề đã lên lịch", summary.scheduled, "Bài kiểm tra sắp diễn ra", <CalendarOutlined />, "amber"],
+    ["Đang mở", summary.open, "Học sinh có thể làm bài", <ClockCircleOutlined />, "emerald"],
+    ["Lượt nộp bài", summary.submissions, "Bài làm đã được ghi nhận", <FileDoneOutlined />, "violet"],
+    ["Cần hỗ trợ", summary.needSupport, "Lượt làm bài dưới 5 điểm", <UserDeleteOutlined />, "rose"],
+  ] as const;
 
   return (
-    <div>
-      <h2 className="text-3xl font-bold text-slate-800 mb-6">
-        Bảng điều khiển
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          title="Lớp học quản lý"
-          value={stats.classes}
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Đề thi đã tạo"
-          value={stats.exams}
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Lượt làm bài"
-          value={stats.submissions}
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Tổng số người dùng"
-          value={stats.users}
-          isLoading={isLoading}
-        />
-      </div>
-      <div className="mt-8">
-        <Card>
-          <h3 className="text-xl font-bold text-slate-800 mb-4">
-            Hoạt động gần đây
-          </h3>
-          {isLoading ? (
-            <p className="text-slate-500">Đang tải hoạt động...</p>
-          ) : recentResults.length > 0 ? (
-            <div className="divide-y divide-slate-200">
-              {recentResults.map((result) => (
-                <div
-                  key={result.id}
-                  className="py-3 flex justify-between items-center"
-                >
-                  <div>
-                    <p className="text-sm text-slate-800">
-                      <span className="font-semibold">
-                        {result.user?.username || "N/A"}
-                      </span>{" "}
-                      đã hoàn thành bài thi{" "}
-                      <span className="font-semibold">{result.exam.title}</span>
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {formatDate(result.finishedAt)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-semibold text-green-600">
-                      Điểm: {result.score}
-                    </p>
-                    <Link
-                      to={`/teacher/users/${result.user.id}`}
-                      className="text-xs text-sky-600 hover:underline"
-                    >
-                      Xem chi tiết
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
+    <div className="teacher-home space-y-5">
+      <section className="teacher-welcome">
+        <div>
+          <span>CỔNG NGHIỆP VỤ GIÁO VIÊN</span>
+          <h2>Chào ngày mới, thầy cô!</h2>
+          <p>Theo dõi lớp học, lịch kiểm tra và những việc cần xử lý trong một màn hình.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button icon={<FileAddOutlined />} href="#/teacher/exams/create" type="primary">Tạo bài kiểm tra</Button>
+          <Button icon={<FormOutlined />} href="#/teacher/exams">Soạn câu hỏi</Button>
+        </div>
+      </section>
+
+      {error && <Alert showIcon type="error" message="Không thể tải tổng quan" description={error} />}
+
+      <section className="teacher-panel">
+        <header><div><BarChartOutlined /><b>Thống kê nhanh</b></div><span>Dữ liệu trong phạm vi tài khoản</span></header>
+        <div className="teacher-quick-grid">
+          {cards.map(([label, value, hint, icon, tone]) => (
+            <article className={`quick-stat quick-stat--${tone}`} key={label}>
+              <div>{icon}</div><section>{loading ? <Skeleton.Input active size="small" /> : <strong>{value}</strong>}<b>{label}</b><span>{hint}</span></section>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="teacher-panel">
+        <header><div><CalendarOutlined /><b>Lịch kiểm tra sắp tới</b></div><Link to="/teacher/exams/create">Quản lý lịch <RightOutlined /></Link></header>
+        <div className="p-4 sm:p-5">
+          {loading ? <Skeleton active /> : schedule.length === 0 ? (
+            <div className="teacher-empty"><CalendarOutlined /><b>Chưa có bài kiểm tra sắp tới</b><span>Tạo và công bố đề để lịch được hiển thị tại đây.</span><Link to="/teacher/exams/create">+ Tạo bài kiểm tra</Link></div>
           ) : (
-            <p className="text-slate-500">Chưa có hoạt động nào.</p>
+            <div className="schedule-list">{schedule.map((exam) => (
+              <article key={exam.id}>
+                <div className="schedule-date"><b>{new Date(exam.time!).getDate()}</b><span>Tháng {new Date(exam.time!).getMonth() + 1}</span></div>
+                <section><h3>{exam.title}</h3><p>{exam.subject?.subjectName} · {exam.className || exam.grade?.gradeName || "Chưa gán lớp"}</p></section>
+                <time>{new Date(exam.time!).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</time>
+                <Tag color={examStatus(exam) === "open" ? "green" : "blue"}>{examStatus(exam) === "open" ? "Đang mở" : "Sắp diễn ra"}</Tag>
+              </article>
+            ))}</div>
           )}
-        </Card>
+        </div>
+      </section>
+
+      <div className="grid gap-5 xl:grid-cols-[1.35fr_.65fr]">
+        <section className="teacher-panel">
+          <header><div><CheckCircleOutlined /><b>Việc cần làm</b></div><span>{summary.needSupport + summary.open} việc cần chú ý</span></header>
+          <div className="task-list">
+            <Link to="/teacher/reports"><span className="bg-rose-50 text-rose-600"><UserDeleteOutlined /></span><section><b>Học sinh cần hỗ trợ</b><p>{summary.needSupport} lượt làm bài có kết quả dưới 5 điểm</p></section><RightOutlined /></Link>
+            <Link to="/teacher/reports"><span className="bg-emerald-50 text-emerald-600"><ReadOutlined /></span><section><b>Theo dõi bài đang mở</b><p>{summary.open} bài kiểm tra đang nhận bài làm</p></section><RightOutlined /></Link>
+            <Link to="/teacher/exams"><span className="bg-sky-50 text-sky-600"><FormOutlined /></span><section><b>Chuẩn bị nội dung</b><p>Soạn câu hỏi và hoàn thiện đề cho tiết học tiếp theo</p></section><RightOutlined /></Link>
+          </div>
+        </section>
+        <section className="teacher-panel">
+          <header><div><ReadOutlined /><b>Truy cập nhanh</b></div></header>
+          <div className="quick-links">
+            {[["Lớp học của tôi", "/teacher/classes"], ["Ngân hàng câu hỏi", "/teacher/exams"], ["Tạo bài kiểm tra", "/teacher/exams/create"], ["Xem kết quả học tập", "/teacher/reports"]].map(([label, to]) => <Link key={to} to={to}>{label}<RightOutlined /></Link>)}
+          </div>
+        </section>
       </div>
     </div>
   );

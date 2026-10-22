@@ -20,9 +20,11 @@ const QuizPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [startTime, setStartTime] = useState<Date | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const storageKey = `exam-draft-${examId}`;
 
   const handleSubmit = useCallback(async () => {
-    if (!exam) return;
+    if (!exam || isSubmitting) return;
 
     const finishedAt = new Date();
     const startedAtISO = startTime
@@ -32,7 +34,7 @@ const QuizPage: React.FC = () => {
 
     const userAnswersToSubmit: UserAnswerRequest[] = Object.entries(
       answers
-    ).flatMap(([questionId, selectedOptions]) => {
+    ).flatMap<UserAnswerRequest>(([questionId, selectedOptions]) => {
       if (selectedOptions.length === 0) {
         return [{ questionId: Number(questionId), selectedOptionId: null }];
       }
@@ -43,13 +45,22 @@ const QuizPage: React.FC = () => {
     });
 
     try {
-      await apiService.exam_results.submitExam({
+      setIsSubmitting(true);
+      let receipt = await apiService.exam_results.submitExam({
         examId: exam.id,
         answerRequests: userAnswersToSubmit,
         startedAt: startedAtISO,
         finishedAt: finishedAtISO,
       });
-      alert("Nộp bài thành công!");
+      localStorage.removeItem(storageKey);
+      for (let attempt = 0; attempt < 30 && (receipt.status === "PENDING" || receipt.status === "PROCESSING"); attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        receipt = await apiService.exam_results.getSubmissionStatus(receipt.submissionId);
+      }
+      if (receipt.status === "FAILED") throw new Error(receipt.message);
+      alert(receipt.status === "COMPLETED"
+        ? `Nộp bài thành công! Điểm của bạn: ${receipt.score?.toFixed(1) ?? "0.0"}`
+        : "Bài làm đã được lưu an toàn và đang chờ chấm điểm.");
       navigate("/student/history");
     } catch (err) {
       if (err instanceof Error) {
@@ -57,8 +68,10 @@ const QuizPage: React.FC = () => {
       } else {
         alert("Đã xảy ra lỗi không xác định khi nộp bài.");
       }
+    } finally {
+      setIsSubmitting(false);
     }
-  }, [exam, answers, navigate, startTime]);
+  }, [exam, answers, navigate, startTime, isSubmitting, storageKey]);
 
   useEffect(() => {
     if (isNaN(examId)) {
@@ -70,10 +83,12 @@ const QuizPage: React.FC = () => {
     const fetchExam = async () => {
       try {
         setIsLoading(true);
-        const examData = await apiService.exams.getDetail(examId);
+        const examData = await apiService.exams.getAvailableDetail(examId);
         setExam(examData);
         setTimeLeft(examData.durationMinutes * 60); // Convert minutes to seconds
         setStartTime(new Date()); // Set start time when exam loads
+        const draft = localStorage.getItem(storageKey);
+        if (draft) setAnswers(JSON.parse(draft));
         setError(null);
       } catch (err) {
         if (err instanceof Error) {
@@ -86,7 +101,20 @@ const QuizPage: React.FC = () => {
       }
     };
     fetchExam();
-  }, [examId]);
+  }, [examId, storageKey]);
+
+  useEffect(() => {
+    if (exam) localStorage.setItem(storageKey, JSON.stringify(answers));
+  }, [answers, exam, storageKey]);
+
+  useEffect(() => {
+    const preventAccidentalLeave = (event: BeforeUnloadEvent) => {
+      if (!exam || isSubmitting) return;
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", preventAccidentalLeave);
+    return () => window.removeEventListener("beforeunload", preventAccidentalLeave);
+  }, [exam, isSubmitting]);
 
   useEffect(() => {
     if (timeLeft === 0 && exam) {
@@ -161,8 +189,13 @@ const QuizPage: React.FC = () => {
     );
   }
 
+  const answeredCount = exam.questions.filter((question) => (answers[question.id]?.length ?? 0) > 0).length;
+
   return (
-    <Card>
+    <div className="mx-auto max-w-7xl space-y-4">
+    <Card className="overflow-hidden p-0">
+      <div className="h-1.5 bg-slate-100"><div className="h-full bg-gradient-to-r from-sky-500 to-indigo-600 transition-all" style={{ width: `${(answeredCount / exam.questions.length) * 100}%` }} /></div>
+      <div className="p-5 md:p-7">
       <QuizHeader
         title={exam.title}
         currentQuestionIndex={currentQuestionIndex}
@@ -170,7 +203,7 @@ const QuizPage: React.FC = () => {
         timeLeft={timeLeft}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
         {/* Main Content */}
         <div className="lg:col-span-3">
           <QuestionDisplay
@@ -179,7 +212,7 @@ const QuizPage: React.FC = () => {
             onAnswerSelect={handleAnswerSelect}
           />
           {/* Navigation */}
-          <div className="flex justify-between items-center mt-8">
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:flex sm:items-center sm:justify-between">
             <Button
               onClick={() =>
                 setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))
@@ -209,10 +242,16 @@ const QuizPage: React.FC = () => {
           currentQuestionIndex={currentQuestionIndex}
           userAnswers={answers}
           onQuestionSelect={setCurrentQuestionIndex}
-          onSubmit={handleSubmit}
+          onSubmit={() => {
+            if (window.confirm(`Bạn đã trả lời ${answeredCount}/${exam.questions.length} câu. Xác nhận nộp bài?`)) void handleSubmit();
+          }}
+          isSubmitting={isSubmitting}
         />
       </div>
+      </div>
     </Card>
+    <p className="text-center text-xs text-slate-500">Đáp án được tự động lưu trên thiết bị này. Đừng đóng trình duyệt khi đang nộp bài.</p>
+    </div>
   );
 };
 

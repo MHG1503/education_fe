@@ -1,4 +1,5 @@
 import React from "react";
+import { Button as AntButton } from "antd";
 import { Link } from "react-router-dom";
 import type { LinkProps } from "react-router-dom";
 
@@ -29,28 +30,8 @@ const Button: React.FC<ButtonProps> = ({
   as = "button",
   ...rest
 }) => {
-  const baseStyles =
-    "inline-flex items-center justify-center font-bold rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 transition-all duration-300 transform disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none";
-
-  const variantStyles = {
-    primary:
-      "bg-sky-600 text-white hover:bg-sky-700 focus:ring-sky-500 hover:-translate-y-0.5",
-    secondary:
-      "bg-slate-700 text-white hover:bg-slate-800 focus:ring-slate-500",
-    danger: "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500",
-    success: "bg-green-600 text-white hover:bg-green-700 focus:ring-green-500",
-    ghost: "bg-transparent text-gray-600 hover:text-sky-600",
-    light:
-      "bg-slate-100 text-slate-700 hover:bg-slate-200 focus:ring-slate-300",
-  };
-
-  const sizeStyles = {
-    sm: "px-4 py-2 text-sm",
-    md: "px-6 py-2.5 text-base",
-    lg: "py-4 px-10 text-lg",
-  };
-
-  const combinedClassName = `${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`;
+  const typeMap = { primary: "primary", secondary: "default", danger: "primary", ghost: "text", success: "primary", light: "default" } as const;
+  const combinedClassName = `app-button app-button-${variant} app-button-${size} ${className}`;
 
   const Component = as;
 
@@ -73,16 +54,7 @@ const Button: React.FC<ButtonProps> = ({
     );
   }
 
-  return (
-    <button
-      type={type}
-      disabled={disabled}
-      className={combinedClassName}
-      {...(rest as React.ButtonHTMLAttributes<HTMLButtonElement>)}
-    >
-      {children}
-    </button>
-  );
+  return <AntButton htmlType={type} disabled={disabled} className={combinedClassName} type={typeMap[variant]} danger={variant === "danger"} size={size === "sm" ? "small" : size === "lg" ? "large" : "middle"} {...(rest as React.ComponentProps<typeof AntButton>)}>{children}</AntButton>;
 };
 
 export default Button;

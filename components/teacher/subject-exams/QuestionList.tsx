@@ -1,243 +1,151 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState } from "react";
+import {
+  CheckCircleFilled,
+  DeleteOutlined,
+  DownOutlined,
+  EditOutlined,
+  FileExcelOutlined,
+  PlusOutlined,
+  SearchOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
+import { Input, Select, Skeleton, Tag, Tooltip } from "antd";
 import Button from "../../Button";
-import Input from "../../Input";
-import type { Question } from "../../../types";
+import type { Question, QuestionType } from "../../../types";
+import MathContent from "../../MathContent";
 
 interface QuestionListProps {
   questions: Question[];
   totalQuestions: number;
+  startIndex?: number;
   searchKeyword: string;
   onSearchChange: (keyword: string) => void;
+  typeFilter: QuestionType | "all";
+  onTypeFilterChange: (value: QuestionType | "all") => void;
+  levelFilter: string;
+  onLevelFilterChange: (value: string) => void;
+  loading?: boolean;
   onOpenImportModal: () => void;
   onOpenCreateModal: () => void;
   onEditQuestion: (questionId: number) => void;
   onDeleteQuestion: (questionId: number) => void;
 }
 
+const levelLabel = (level?: string) => {
+  const normalized = level?.trim().toLocaleLowerCase("vi");
+  if (["easy", "dễ", "de"].includes(normalized || "")) return { text: "Dễ", color: "green" };
+  if (["hard", "khó", "kho"].includes(normalized || "")) return { text: "Khó", color: "red" };
+  return { text: "Trung bình", color: "gold" };
+};
+
 const QuestionList: React.FC<QuestionListProps> = ({
   questions,
   totalQuestions,
+  startIndex = 0,
   searchKeyword,
   onSearchChange,
+  typeFilter,
+  onTypeFilterChange,
+  levelFilter,
+  onLevelFilterChange,
+  loading = false,
   onOpenImportModal,
   onOpenCreateModal,
   onEditQuestion,
   onDeleteQuestion,
 }) => {
-  const [expandedQuestionId, setExpandedQuestionId] = useState<number | null>(
-    null
-  );
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  // Render MathJax khi questions thay đổi
-  useEffect(() => {
-    const renderMath = async () => {
-      if (window.MathJax?.typesetPromise) {
-        try {
-          // Đợi MathJax khởi động xong
-          await window.MathJax.startup.promise;
-
-          // Clear cache cũ
-          if (containerRef.current) {
-            window.MathJax.typesetClear([containerRef.current]);
-          }
-
-          // Render lại
-          await window.MathJax.typesetPromise(
-            containerRef.current ? [containerRef.current] : undefined
-          );
-        } catch (err) {
-          console.error("MathJax rendering error:", err);
-        }
-      }
-    };
-
-    // Delay nhỏ để đảm bảo DOM đã render
-    const timer = setTimeout(renderMath, 50);
-    return () => clearTimeout(timer);
-  }, [questions, expandedQuestionId]);
+  const [expandedQuestionId, setExpandedQuestionId] = useState<number | null>(null);
 
   return (
-    <div ref={containerRef}>
-      <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-4">
-        <h3 className="text-xl font-bold text-slate-800">
-          Ngân hàng câu hỏi ({totalQuestions})
-        </h3>
-        <div className="flex items-center gap-2">
-          <Input
-            id="search"
-            placeholder="Tìm kiếm câu hỏi..."
-            className="w-full md:w-64"
-            value={searchKeyword}
-            onChange={(e) => onSearchChange(e.target.value)}
-          />
-          <Button variant="light" onClick={onOpenImportModal}>
-            Import
-          </Button>
-          <Button variant="secondary" onClick={onOpenCreateModal}>
-            Thêm câu hỏi
-          </Button>
+    <div className="space-y-5">
+      <header className="rounded-2xl border border-sky-100 bg-gradient-to-r from-sky-50 to-white p-4 sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-sky-600">Nội dung môn học</p>
+            <h3 className="mt-1 text-2xl font-black text-slate-900">Ngân hàng câu hỏi</h3>
+            <p className="mt-1 text-sm text-slate-600">Có <strong>{totalQuestions}</strong> câu hỏi. Mở từng câu để xem đáp án và thông tin chi tiết.</p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button variant="light" onClick={onOpenImportModal} className="w-full sm:w-auto"><FileExcelOutlined /> Nhập câu hỏi</Button>
+            <Button variant="primary" onClick={onOpenCreateModal} className="w-full sm:w-auto"><PlusOutlined /> Thêm câu hỏi</Button>
+          </div>
         </div>
-      </div>
+        <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(260px,1fr)_210px_190px]">
+          <Input allowClear size="large" prefix={<SearchOutlined className="text-slate-400" />} placeholder="Tìm theo nội dung câu hỏi..." value={searchKeyword} onChange={(event) => onSearchChange(event.target.value)} />
+          <Select size="large" value={typeFilter} onChange={onTypeFilterChange} options={[{ value: "all", label: "Tất cả loại câu hỏi" }, { value: "SINGLE_CHOICE", label: "Một đáp án" }, { value: "MULTIPLE_CHOICE", label: "Nhiều đáp án" }]} />
+          <Select size="large" value={levelFilter} onChange={onLevelFilterChange} options={[{ value: "all", label: "Tất cả độ khó" }, { value: "easy", label: "Dễ" }, { value: "medium", label: "Trung bình" }, { value: "hard", label: "Khó" }]} />
+        </div>
+      </header>
 
-      <div className="space-y-1">
-        {questions.length > 0 ? (
-          questions.map((q) => (
-            <div key={q.id} className="border-t">
-              <div
-                className="flex items-start gap-3 p-3 cursor-pointer hover:bg-slate-50 rounded-lg transition-colors duration-200"
-                onClick={() =>
-                  setExpandedQuestionId(
-                    expandedQuestionId === q.id ? null : q.id
-                  )
-                }
-              >
-                <div className="shrink-0 pt-1">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className={`h-5 w-5 text-slate-400 transition-transform duration-300 ${
-                      expandedQuestionId === q.id ? "rotate-180" : ""
-                    }`}
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M19 9l-7 7-7-7"
-                    />
-                  </svg>
-                </div>
-                <div
-                  className="text-slate-800 flex-1"
-                  dangerouslySetInnerHTML={{ __html: q.content }}
-                />
-                <div
-                  className="flex items-center gap-2 ml-4 shrink-0"
-                  onClick={(e) => e.stopPropagation()}
-                >
+      {loading ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5"><Skeleton active paragraph={{ rows: 5 }} /></div>
+      ) : questions.length > 0 ? (
+        <div className="space-y-3">
+          {questions.map((question, index) => {
+            const isExpanded = expandedQuestionId === question.id;
+            const difficulty = levelLabel(question.level);
+            const correctCount = question.options.filter((option) => option.isCorrect).length;
+            const questionNumber = startIndex + index + 1;
+            return (
+              <article key={question.id} className={`overflow-hidden rounded-2xl border bg-white transition-all ${isExpanded ? "border-sky-300 shadow-md shadow-sky-100" : "border-slate-200 shadow-sm hover:border-sky-200 hover:shadow-md"}`}>
+                <div className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
                   <button
-                    onClick={() => onEditQuestion(q.id)}
-                    className="text-slate-500 hover:text-sky-600 p-1.5 rounded-md hover:bg-slate-100"
+                    type="button"
+                    onClick={() => setExpandedQuestionId(isExpanded ? null : question.id)}
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-600 font-black text-white shadow-sm"
+                    aria-label={`${isExpanded ? "Thu gọn" : "Mở"} câu ${questionNumber}`}
                   >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                      />
-                    </svg>
+                    {questionNumber}
                   </button>
-                  <button
-                    onClick={() => onDeleteQuestion(q.id)}
-                    className="text-slate-500 hover:text-red-600 p-1.5 rounded-md hover:bg-slate-100"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-              {expandedQuestionId === q.id && (
-                <div className="pl-11 pr-4 pb-3">
-                  {q.imageUrl && (
-                    <div className="mb-3 p-2 border rounded-md bg-slate-100">
-                      <img
-                        src={q.imageUrl}
-                        alt="Hình ảnh câu hỏi"
-                        className="max-w-xs max-h-48 object-contain rounded-md mx-auto"
-                      />
+                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setExpandedQuestionId(isExpanded ? null : question.id)}>
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Câu {questionNumber}</span>
+                      <Tag color={difficulty.color}>{difficulty.text}</Tag>
+                      <Tag color="blue">{question.type === "MULTIPLE_CHOICE" ? "Nhiều đáp án" : "Một đáp án"}</Tag>
+                      <Tag>{question.mark ?? 1} điểm</Tag>
                     </div>
-                  )}
-                  <div className="space-y-2 bg-slate-50 p-3 rounded-md border">
-                    {q.options.map((opt) => (
-                      <div
-                        key={opt.id}
-                        className={`flex items-start p-2 rounded-md text-sm ${
-                          opt.isCorrect
-                            ? "bg-green-100 font-medium text-green-900"
-                            : "text-slate-700"
-                        }`}
-                      >
-                        {opt.isCorrect ? (
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="h-5 w-5 text-green-600 mr-2 shrink-0"
-                            viewBox="0 0 20 20"
-                            fill="currentColor"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                        ) : (
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="h-5 w-5 text-slate-400 mr-2 shrink-0"
-                            viewBox="0 0 20 20"
-                            fill="currentColor"
-                          >
-                            <path d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 100 2h6a1 1 0 100-2H7z" />
-                          </svg>
-                        )}
-                        <div
-                          className="flex-1"
-                          dangerouslySetInnerHTML={{ __html: opt.content }}
-                        />
-                      </div>
-                    ))}
+                    <MathContent content={question.content} className="text-base font-semibold leading-7 text-slate-800" />
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                      <span>{question.options.length} phương án</span>
+                      <span>{correctCount} đáp án đúng</span>
+                      {question.imageUrl && <span>Có hình minh họa</span>}
+                      {question.createdBy && <span className="inline-flex items-center gap-1"><UserOutlined /> {question.createdBy}</span>}
+                    </div>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Tooltip title="Sửa câu hỏi"><button type="button" onClick={() => onEditQuestion(question.id)} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-sky-50 hover:text-sky-700" aria-label={`Sửa câu ${questionNumber}`}><EditOutlined /></button></Tooltip>
+                    <Tooltip title="Xóa câu hỏi"><button type="button" onClick={() => onDeleteQuestion(question.id)} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600" aria-label={`Xóa câu ${questionNumber}`}><DeleteOutlined /></button></Tooltip>
+                    <button type="button" onClick={() => setExpandedQuestionId(isExpanded ? null : question.id)} className="grid h-9 w-9 place-items-center rounded-lg bg-slate-50 text-slate-500" aria-label={`${isExpanded ? "Thu gọn" : "Mở"} chi tiết câu ${questionNumber}`}><DownOutlined className={`transition-transform ${isExpanded ? "rotate-180" : ""}`} /></button>
                   </div>
                 </div>
-              )}
-            </div>
-          ))
-        ) : (
-          <div className="text-center text-slate-500 py-8">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="mx-auto h-12 w-12 text-slate-400"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={1.5}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"
-              />
-            </svg>
-            <h3 className="mt-2 text-lg font-medium text-slate-800">
-              Chưa có câu hỏi nào
-            </h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Hãy bắt đầu bằng cách thêm câu hỏi mới hoặc import từ file.
-            </p>
-          </div>
-        )}
-      </div>
+
+                {isExpanded && (
+                  <div className="border-t border-slate-100 bg-slate-50/70 p-4 sm:p-5 sm:pl-20">
+                    {question.imageUrl && <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3"><img src={question.imageUrl} alt={`Minh họa câu ${questionNumber}`} className="mx-auto max-h-64 max-w-full rounded-lg object-contain" /></div>}
+                    <div className="grid gap-2">
+                      {question.options.map((option, optionIndex) => (
+                        <div key={option.id ?? optionIndex} className={`flex items-start gap-3 rounded-xl border p-3 sm:p-4 ${option.isCorrect ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-white"}`}>
+                          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-black ${option.isCorrect ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}>{String.fromCharCode(65 + optionIndex)}</span>
+                          <MathContent content={option.content} className="min-w-0 flex-1 pt-1 text-slate-700" />
+                          {option.isCorrect && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-emerald-700"><CheckCircleFilled /> Đáp án đúng</span>}
+                        </div>
+                      ))}
+                    </div>
+                    {question.options.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center text-sm text-slate-500">Câu hỏi chưa có phương án trả lời.</p>}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-14 text-center">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sky-100 text-2xl text-sky-700"><SearchOutlined /></div>
+          <h3 className="mt-4 text-lg font-bold text-slate-800">Chưa tìm thấy câu hỏi</h3>
+          <p className="mt-1 text-sm text-slate-500">Thử từ khóa khác hoặc thêm câu hỏi mới cho môn học này.</p>
+          <Button variant="primary" onClick={onOpenCreateModal} className="mt-4"><PlusOutlined /> Thêm câu hỏi</Button>
+        </div>
+      )}
     </div>
   );
 };

@@ -32,7 +32,7 @@
     "src",
     "App.tsx",
     "index.tsx",
-    "mathJax.d.ts",
+    "mathjax.d.ts",
     "mathlive-config.ts"
   ]
 }

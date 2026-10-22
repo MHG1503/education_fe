@@ -1,9 +1,11 @@
 import React from "react";
+import { Input as AntInput } from "antd";
 
-type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "prefix"> & {
   id: string;
   label?: string;
   variant?: "light" | "dark";
+  prefix?: React.ReactNode;
 };
 
 const Input: React.FC<InputProps> = ({
@@ -13,35 +15,22 @@ const Input: React.FC<InputProps> = ({
   variant = "light",
   ...rest
 }) => {
-  const variantStyles = {
-    light:
-      "bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:ring-sky-500",
-    dark: "bg-transparent border-0 border-b-2 border-gray-500 text-white placeholder-gray-400 focus:border-sky-400",
-  };
-  const baseStyles = `block w-full shadow-sm text-sm focus:ring-1 transition`;
-
-  const combinedClassName = `${baseStyles} ${variantStyles[variant]} ${
-    variant === "light" ? "px-3 py-2 border rounded-md" : "focus:ring-0"
-  } ${className}`;
-
-  // Ensure value is never null or undefined to prevent controlled/uncontrolled error
+  const inputClassName = `app-input ${variant === "dark" ? "app-input-dark" : ""} ${className}`;
   const props = { ...rest, value: rest.value ?? "" };
+  const control = rest.type === "password" ? (
+    <AntInput.Password id={id} className={inputClassName} {...(props as React.ComponentProps<typeof AntInput.Password>)} />
+  ) : (
+    <AntInput id={id} className={inputClassName} {...(props as React.ComponentProps<typeof AntInput>)} />
+  );
 
-  if (!label) {
-    return <input id={id} className={combinedClassName} {...props} />;
-  }
+  if (!label) return control;
 
   return (
-    <div>
-      <label
-        htmlFor={id}
-        className={`block text-sm font-medium ${
-          variant === "light" ? "text-slate-600" : "text-gray-200"
-        }`}
-      >
+    <div className="min-w-0 w-full">
+      <label htmlFor={id} className={`mb-2 block text-sm font-semibold ${variant === "dark" ? "text-slate-700" : "text-slate-700"}`}>
         {label}
       </label>
-      <input id={id} className={`${combinedClassName} mt-1`} {...props} />
+      {control}
     </div>
   );
 };

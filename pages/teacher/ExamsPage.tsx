@@ -4,6 +4,15 @@ import apiService from "../../services/api";
 import type { Subject, SaveSubjectRequest } from "../../types";
 import SubjectCard from "../../components/teacher/SubjectCard";
 import SubjectModal from "../../components/teacher/SubjectModal";
+import { Input, Pagination } from "antd";
+import { SearchOutlined } from "@ant-design/icons";
+
+const PAGE_SIZE = 9;
+
+const DEFAULT_SUBJECTS: SaveSubjectRequest[] = [
+  "Toán học", "Ngữ văn", "Tiếng Anh", "Vật lý", "Hóa học", "Sinh học",
+  "Lịch sử", "Địa lý", "Giáo dục kinh tế và pháp luật", "Tin học", "Công nghệ", "Giáo dục thể chất",
+].map((subjectName) => ({ subjectName }));
 
 const ExamsPage: React.FC = () => {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -12,12 +21,22 @@ const ExamsPage: React.FC = () => {
 
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
+  const [keyword, setKeyword] = useState("");
+  const [page, setPage] = useState(1);
 
   const fetchSubjects = useCallback(async () => {
     try {
       setIsLoading(true);
       const response = await apiService.subjects.getList(0, 50);
-      setSubjects(response.content);
+      const existingNames = new Set(response.content.map((item) => item.subjectName.trim().toLocaleLowerCase("vi")));
+      const missingSubjects = DEFAULT_SUBJECTS.filter((item) => !existingNames.has(item.subjectName.trim().toLocaleLowerCase("vi")));
+      if (missingSubjects.length > 0) {
+        await Promise.all(missingSubjects.map((item) => apiService.subjects.save(item)));
+        const refreshed = await apiService.subjects.getList(0, 50);
+        setSubjects(refreshed.content);
+      } else {
+        setSubjects(response.content);
+      }
       setError(null);
     } catch (err) {
       if (err instanceof Error) {
@@ -88,12 +107,31 @@ const ExamsPage: React.FC = () => {
   if (error) {
     return <div className="text-red-500">Lỗi: {error}</div>;
   }
+  const normalizedKeyword = keyword.trim().toLocaleLowerCase("vi");
+  const filteredSubjects = subjects.filter((subject) => subject.subjectName.toLocaleLowerCase("vi").includes(normalizedKeyword));
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filteredSubjects.length / PAGE_SIZE)));
+  const visibleSubjects = filteredSubjects.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div>
-      <h2 className="text-3xl font-bold text-slate-800 mb-6">Chọn môn học</h2>
+      <div className="mb-6 rounded-3xl border border-sky-100 bg-white p-5 shadow-sm sm:p-7">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-sky-600">Soạn và lưu trữ nội dung</p>
+            <h2 className="mt-2 text-3xl font-black text-slate-900">Kho câu hỏi theo môn</h2>
+            <p className="mt-2 text-slate-600">Chọn một môn để thêm, nhập Excel, chỉnh sửa và tái sử dụng câu hỏi. Việc đặt lịch và công bố nằm ở mục Kỳ thi & lịch thi.</p>
+          </div>
+          <div className="rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-900">
+            <strong>{subjects.length} môn học</strong><span className="mx-2 text-sky-300">•</span>Nhấn vào thẻ để mở kho
+          </div>
+        </div>
+      </div>
+      <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+        <Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Lọc môn học trong kho..." value={keyword} onChange={(event) => { setKeyword(event.target.value); setPage(1); }} className="max-w-lg" />
+        <p className="mt-2 text-xs text-slate-500">Hiển thị {filteredSubjects.length}/{subjects.length} môn học</p>
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {subjects.map((subject) => (
+        {visibleSubjects.map((subject) => (
           <SubjectCard
             key={subject.id}
             subject={subject}
@@ -101,7 +139,7 @@ const ExamsPage: React.FC = () => {
             onDelete={handleDeleteSubject}
           />
         ))}
-        <div onClick={handleOpenCreateModal} className="h-full cursor-pointer">
+        {safePage === 1 && <div onClick={handleOpenCreateModal} className="h-full cursor-pointer">
           <Card className="border-2 border-dashed border-slate-300 hover:border-sky-500 hover:text-sky-600 transition-colors flex flex-col items-center justify-center text-slate-500 h-full">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -117,10 +155,11 @@ const ExamsPage: React.FC = () => {
                 d="M12 9v6m3-3H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"
               />
             </svg>
-            <h3 className="font-bold">Thêm môn học mới</h3>
+            <h3 className="font-bold">Thêm môn vào kho</h3>
           </Card>
-        </div>
+        </div>}
       </div>
+      {filteredSubjects.length > PAGE_SIZE && <div className="mt-6 flex justify-center"><Pagination current={safePage} pageSize={PAGE_SIZE} total={filteredSubjects.length} showSizeChanger={false} onChange={setPage} /></div>}
 
       <SubjectModal
         isOpen={isSubjectModalOpen}
