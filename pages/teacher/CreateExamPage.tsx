@@ -1,18 +1,23 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Card from "../../components/Card";
+import { useSearchParams } from "react-router-dom";
 import apiService from "../../services/api";
+import { isAdminSession, loadManagedSubjects, NO_SUBJECT_HINT } from "../../services/teacherScope";
 import type { Subject, Exam, SaveExamRequest } from "../../types";
 import ExamModal from "../../components/teacher/subject-exams/ExamModal";
 import ExamList from "../../components/teacher/subject-exams/ExamList";
 import Button from "../../components/Button";
 import StatCard from "../../components/StatCard";
-import { Input, Pagination, Select } from "antd";
+import { App, Input, Pagination, Select, Skeleton } from "antd";
 import { CalendarOutlined, CheckCircleOutlined, ClockCircleOutlined, FileAddOutlined, SearchOutlined } from "@ant-design/icons";
-import { exportExamPdf, exportExamWord, getExamStatus } from "../../services/examExport";
+import { exportExamPdf, exportExamWord, getExamEnd, getExamStatus } from "../../services/examExport";
 
 const PAGE_SIZE = 8;
 
+const audienceNote = (forClass: boolean) => forClass ? "Đã công bố. Chỉ học sinh của lớp được chọn thấy đề này." : "Đã công bố. Mọi học sinh đều thấy đề này, kể cả tài khoản chưa có lớp.";
+
 const CreateExamPage: React.FC = () => {
+  const { message, modal } = App.useApp();
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -25,20 +30,27 @@ const CreateExamPage: React.FC = () => {
   const [editingExam, setEditingExam] = useState<Exam | null>(null);
   const [examKeyword, setExamKeyword] = useState("");
   const [filterSubjectId, setFilterSubjectId] = useState<number | "all">("all");
-  const [filterStatus, setFilterStatus] = useState<"all" | "DRAFT" | "SCHEDULED" | "OPEN" | "CLOSED">("all");
+  const [params] = useSearchParams();
+  const [filterStatus, setFilterStatus] = useState<"all" | "DRAFT" | "SCHEDULED" | "OPEN" | "CLOSED">(params.get("status") === "DRAFT" ? "DRAFT" : "all");
   const [page, setPage] = useState(1);
   const selectedSubject = subjects.find((subject) => subject.id === selectedSubjectId) ?? null;
 
   const fetchData = useCallback(async () => {
     try {
       setIsLoading(true);
-      const [subjectsResponse, examsResponse] = await Promise.all([
-        apiService.subjects.getList(0, 100),
-        apiService.exams.getList(1, 100),
+      const [managedSubjects, examsResponse] = await Promise.all([
+        loadManagedSubjects(),
+        apiService.exams.getList(1, 500),
       ]);
 
-      setSubjects(subjectsResponse.content);
-      setExams(examsResponse.content);
+      setSubjects(managedSubjects);
+      // Giáo viên dạy một môn thì không phải chọn lại môn mỗi lần tạo đề.
+      if (managedSubjects.length === 1) setSelectedSubjectId(managedSubjects[0].id);
+      // API danh sách chỉ có tên môn; gắn lại id để bộ lọc môn hoạt động.
+      setExams(examsResponse.content.map((exam) => ({
+        ...exam,
+        subject: managedSubjects.find((subject) => subject.subjectName === exam.subject.subjectName) ?? exam.subject,
+      })));
       setError(null);
     } catch (err) {
       if (err instanceof Error) {
@@ -68,41 +80,36 @@ const CreateExamPage: React.FC = () => {
       setEditingExam(detailedExam);
       setIsExamModalOpen(true);
     } catch (err) {
-      if (err instanceof Error)
-        alert(`Lỗi khi tải chi tiết bài thi: ${err.message}`);
+      message.error(err instanceof Error ? err.message : "Không thể tải chi tiết đề.");
     }
   };
 
-  const handleDeleteExam = async (examId: number) => {
-    if (window.confirm("Bạn có chắc chắn muốn xóa bài thi này?")) {
+  const handleDeleteExam = (examId: number) => modal.confirm({
+    title: "Xóa đề kiểm tra này?",
+    content: "Đề đã có học sinh nộp bài sẽ không xóa được. Bạn có thể ẩn đề thay vì xóa.",
+    okText: "Xóa đề", cancelText: "Hủy", okButtonProps: { danger: true },
+    onOk: async () => {
       try {
         await apiService.exams.delete(examId);
-        fetchData(); // Refresh exam list
+        message.success("Đã xóa đề kiểm tra.");
+        await fetchData();
       } catch (err) {
-        if (err instanceof Error) alert(`Lỗi khi xóa: ${err.message}`);
+        message.error(err instanceof Error ? err.message : "Không thể xóa đề.");
       }
-    }
-  };
+    },
+  });
 
   const handleSaveExam = async (data: SaveExamRequest) => {
     try {
       await apiService.exams.save(data);
-      alert(
-        editingExam ? "Cập nhật bài thi thành công!" : "Tạo bài thi thành công!"
-      );
+      if (data.isPublished) message.success(audienceNote(data.classId != null), 5);
+      else message.warning("Đã lưu bản nháp. Học sinh chưa thấy đề này cho đến khi bạn bấm Công bố.", 6);
       setIsExamModalOpen(false);
       fetchData(); // Refresh exam list
     } catch (err) {
-      if (err instanceof Error) {
-        alert(`Lỗi khi lưu bài thi: ${err.message}`);
-      }
+      message.error(err instanceof Error ? err.message : "Không thể lưu đề.");
       throw err;
     }
-  };
-
-  const handleCreateSelectedSubject = () => {
-    if (selectedSubjectId === null) return;
-    handleOpenCreateModal(selectedSubjectId);
   };
 
   const loadDetailedExam = (exam: Exam) => apiService.exams.getDetail(exam.id);
@@ -111,26 +118,42 @@ const CreateExamPage: React.FC = () => {
     try {
       const detailed = await loadDetailedExam(exam);
       if (format === "pdf") exportExamPdf(detailed);
-      else exportExamWord(detailed);
+      else await exportExamWord(detailed);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể xuất đề thi.");
+      message.error(err instanceof Error ? err.message : "Không thể xuất đề thi.");
     }
   };
 
   const handleTogglePublished = async (exam: Exam) => {
     try {
       const detailed = await loadDetailedExam(exam);
+      if (!detailed.isPublished && detailed.questions.length === 0) {
+        message.warning("Đề chưa có câu hỏi. Hãy bấm Sửa để chọn câu hỏi trước khi công bố.");
+        return;
+      }
+      const end = getExamEnd(detailed.time, detailed.durationMinutes);
+      if (!detailed.isPublished && end && end < new Date()) {
+        message.warning("Giờ làm bài của đề đã qua nên học sinh sẽ không vào được. Hãy bấm Sửa để đổi hoặc bỏ giờ mở rồi công bố.", 6);
+        return;
+      }
       await apiService.exams.save({
         id: detailed.id, title: detailed.title, description: detailed.description,
         durationMinutes: detailed.durationMinutes, subjectId: detailed.subject.id,
-        questionIds: detailed.questions.map((question) => question.id), time: detailed.time,
+        questionIds: detailed.questions.map((question) => question.id),
+        time: detailed.time?.replace("T", " ").slice(0, 16), // backend yêu cầu yyyy-MM-dd HH:mm
         totalMarks: detailed.totalMarks, isPublished: !detailed.isPublished, gradeId: detailed.grade?.id,
         classId: detailed.classId ?? undefined,
       });
+      message.success(detailed.isPublished ? "Đã ẩn đề khỏi học sinh." : audienceNote(detailed.classId != null));
       await fetchData();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể cập nhật trạng thái đề.");
+      message.error(err instanceof Error ? err.message : "Không thể cập nhật trạng thái đề.");
     }
+  };
+
+  const handleCreateSelectedSubject = () => {
+    if (selectedSubjectId === null) return;
+    handleOpenCreateModal(selectedSubjectId);
   };
 
   const examCounts = exams.reduce((counts, exam) => {
@@ -161,9 +184,10 @@ const CreateExamPage: React.FC = () => {
               <p className="mt-2 text-blue-100">Tạo đề từ kho câu hỏi, đặt lịch, công bố và theo dõi trạng thái tại một nơi.</p>
             </div>
             <div className="w-full rounded-2xl bg-white/10 p-4 backdrop-blur lg:max-w-md">
-              <label className="mb-2 block text-sm font-bold">Tạo kỳ thi mới cho môn</label>
+              <label htmlFor="newExamSubject" className="mb-2 block text-sm font-bold">Tạo kỳ thi mới cho môn</label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Select
+                  id="newExamSubject"
                   size="large"
                   value={selectedSubjectId}
                   onChange={(subjectId) => setSelectedSubjectId(subjectId)}
@@ -179,12 +203,12 @@ const CreateExamPage: React.FC = () => {
               </div>
               <div aria-live="polite" className="mt-2 min-h-5 text-sm">
                 {selectedSubject ? (
-                  <span className="inline-flex items-center gap-2 font-semibold text-white"><CheckCircleOutlined className="text-emerald-300" />Đã chọn: {selectedSubject.subjectName}</span>
+                  <span className="inline-flex items-center gap-2 font-semibold text-white"><CheckCircleOutlined className="text-emerald-300!" />Đã chọn: {selectedSubject.subjectName}</span>
                 ) : (
                   <span className="text-blue-100">Chọn môn trước, sau đó nhấn “Tạo đề”.</span>
                 )}
               </div>
-              {!isLoading && subjects.length === 0 && <p className="mt-2 text-sm text-amber-100">Hãy tạo môn và câu hỏi trong Kho câu hỏi trước.</p>}
+              {!isLoading && subjects.length === 0 && <p className="mt-2 text-sm text-amber-100">{isAdminSession() ? "Hãy tạo môn và câu hỏi trong Kho câu hỏi trước." : NO_SUBJECT_HINT}</p>}
             </div>
           </div>
         </div>
@@ -210,18 +234,19 @@ const CreateExamPage: React.FC = () => {
           <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
             <div className="grid gap-3 md:grid-cols-[minmax(220px,1fr)_220px_190px]">
               <Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Tìm tên đề hoặc môn học..." value={examKeyword} onChange={(event) => { setExamKeyword(event.target.value); setPage(1); }} />
-              <Select size="large" value={filterSubjectId} onChange={(value) => { setFilterSubjectId(value); setPage(1); }} options={[{ value: "all", label: "Tất cả môn học" }, ...subjects.map((subject) => ({ value: subject.id, label: subject.subjectName }))]} />
-              <Select size="large" value={filterStatus} onChange={(value) => { setFilterStatus(value); setPage(1); }} options={[{ value: "all", label: "Tất cả trạng thái" }, { value: "DRAFT", label: "Bản nháp" }, { value: "SCHEDULED", label: "Đã lên lịch" }, { value: "OPEN", label: "Đang mở" }, { value: "CLOSED", label: "Đã kết thúc" }]} />
+              <Select size="large" aria-label="Lọc theo môn học" value={filterSubjectId} onChange={(value) => { setFilterSubjectId(value); setPage(1); }} options={[{ value: "all", label: "Tất cả môn học" }, ...subjects.map((subject) => ({ value: subject.id, label: subject.subjectName }))]} />
+              <Select size="large" aria-label="Lọc theo trạng thái" value={filterStatus} onChange={(value) => { setFilterStatus(value); setPage(1); }} options={[{ value: "all", label: "Tất cả trạng thái" }, { value: "DRAFT", label: "Bản nháp" }, { value: "SCHEDULED", label: "Đã lên lịch" }, { value: "OPEN", label: "Đang mở" }, { value: "CLOSED", label: "Đã kết thúc" }]} />
             </div>
             <p className="mt-2 text-xs text-slate-500">Hiển thị {filteredExams.length}/{exams.length} kỳ thi</p>
           </div>
-          <ExamList
+          {isLoading && !exams.length ? <Skeleton active paragraph={{ rows: 6 }} /> : <ExamList
             exams={visibleExams}
+            isFiltered={exams.length > 0}
             onEditExam={handleEditExam}
             onDeleteExam={handleDeleteExam}
             onExportExam={handleExportExam}
             onTogglePublished={handleTogglePublished}
-          />
+          />}
           {filteredExams.length > PAGE_SIZE && <div className="mt-5 flex justify-center border-t border-slate-100 pt-5"><Pagination current={safePage} pageSize={PAGE_SIZE} total={filteredExams.length} showSizeChanger={false} onChange={setPage} /></div>}
         </Card>
       </div>

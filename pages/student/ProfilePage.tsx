@@ -68,11 +68,11 @@ const StudentProfilePage: React.FC = () => {
           avatarUrl={user.image}
         />
       </div>
-      <div className="lg:col-span-2 space-y-6">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-6 lg:col-span-2">
         <section className={`rounded-3xl border p-6 shadow-sm ${student?.className ? "border-emerald-200 bg-gradient-to-br from-emerald-50 to-white" : "border-amber-200 bg-gradient-to-br from-amber-50 to-white"}`}>
           <div className="flex flex-wrap items-start justify-between gap-4"><div><p className={`text-xs font-extrabold uppercase tracking-[.16em] ${student?.className ? "text-emerald-700" : "text-amber-700"}`}>Thông tin học tập</p><h3 className="mt-1 text-2xl font-black text-slate-900">{student?.className ? `${student.classCode} · ${student.className}` : "Chưa được xếp lớp"}</h3></div><span className={`grid h-12 w-12 place-items-center rounded-2xl text-xl text-white ${student?.className ? "bg-emerald-600" : "bg-amber-500"}`}><TeamOutlined /></span></div>
           <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-semibold text-slate-500">Mã học sinh</p><p className="mt-1 font-mono text-xl font-black tracking-wider text-blue-700">{student?.code}</p></div>{student && <Button variant="light" onClick={() => void navigator.clipboard.writeText(student.code).then(() => message.success("Đã sao chép mã học sinh."))}><CopyOutlined /> Sao chép mã</Button>}</div>
-          {!student?.className && <Alert className="mt-4" showIcon type="warning" message="Gửi mã học sinh cho giáo viên" description="Giáo viên hoặc quản trị viên sẽ dùng mã để tìm và thêm bạn vào đúng lớp. Bạn không thể tự chọn lớp." />}
+          {student && !student.className && <Alert className="mt-4" showIcon type="info" message="Bạn có thể làm đề công khai ngay" description="Gửi mã cho giáo viên nếu bạn muốn nhận thêm đề riêng của lớp." />}
         </section>
         <Card>
           <div className="mb-5 flex items-center gap-3 border-b border-slate-100 pb-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600"><IdcardOutlined /></span><div><h3 className="text-xl font-bold text-slate-800">Thông tin cá nhân</h3><p className="text-sm text-slate-500">Thông tin dùng để nhận diện tài khoản.</p></div></div>

@@ -2,6 +2,7 @@ import { axiosClient } from "./axiosClient";
 import { clearSession, saveSession } from "./session";
 import type {
   LoginRequest,
+  Role,
   RegisterRequest,
   LoginResponse,
   RegisterResponse,
@@ -9,6 +10,7 @@ import type {
   SaveSubjectRequest,
   Question,
   SaveQuestionRequest,
+  ImportQuestionRow,
   ListQuestionsRequest,
   PagedResponse,
   Exam,
@@ -56,7 +58,9 @@ const _enrichQuestion = (
       content: opt.content || "",
       isCorrect: opt.isCorrect ?? false,
       explanation: opt.explanation,
-    }));
+      imageUrl: opt.imageUrl ?? null,
+    }))
+    .sort((a, b) => (a.id ?? Number.MAX_SAFE_INTEGER) - (b.id ?? Number.MAX_SAFE_INTEGER));
 
   // Determine type based on the number of correct answers.
   const correctOptionsCount = options.filter((opt) => opt.isCorrect).length;
@@ -70,6 +74,39 @@ const _enrichQuestion = (
     options,
     type,
   } as Question;
+};
+
+// Backend trả questions dạng Set nên thứ tự đổi giữa các lần tải; sắp theo id để đề luôn ổn định.
+const _enrichQuestions = (questions: Parameters<typeof _enrichQuestion>[0][]): Question[] =>
+  questions.map(_enrichQuestion).sort((a, b) => a.id - b.id);
+
+// API danh sách chỉ trả subjectName/gradeName, còn API chi tiết trả object subject/grade.
+const _normalizeListedExam = (exam: Exam): Exam => ({
+  ...exam,
+  subject: exam.subject ?? { id: 0, subjectName: exam.subjectName || "" },
+  grade: exam.grade ?? (exam.gradeName ? { id: 0, gradeName: exam.gradeName, educationLevelName: null } : undefined),
+});
+
+const MAX_PAGE_SIZE = 100;
+
+// Backend giới hạn pageSize tối đa 100; gom đủ các trang để bộ lọc và thống kê không bị thiếu dữ liệu.
+const _collectPages = async <T>(
+  loadPage: (pageNum: number, pageSize: number) => Promise<PagedResponse<T>>,
+  pageSize: number
+): Promise<PagedResponse<T>> => {
+  const first = await loadPage(0, Math.min(pageSize, MAX_PAGE_SIZE));
+  const pageCount = Math.min(first.totalPages, Math.ceil(pageSize / MAX_PAGE_SIZE));
+  if (pageCount <= 1) return first;
+  const rest = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) => loadPage(index + 1, MAX_PAGE_SIZE))
+  );
+  return { ...first, content: [first, ...rest].flatMap((page) => page.content) };
+};
+
+const _getPage = async <T>(url: string, pageNum: number, pageSize: number): Promise<PagedResponse<T>> => {
+  const load = async (page: number, size: number): Promise<PagedResponse<T>> =>
+    (await axiosClient.get(`${url}${url.includes("?") ? "&" : "?"}pageNum=${page}&pageSize=${size}`)).data;
+  return pageNum === 0 && pageSize > MAX_PAGE_SIZE ? _collectPages(load, pageSize) : load(pageNum, pageSize);
 };
 
 const api = {
@@ -108,10 +145,7 @@ const api = {
       pageSize = 10
     ): Promise<PagedResponse<ExamResult>> => {
       const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
-      const res = await axiosClient.get(
-        `/user/my_exam_results?pageNum=${apiPageNum}&pageSize=${pageSize}`
-      );
-      return res.data;
+      return _getPage<ExamResult>("/user/my_exam_results", apiPageNum, pageSize);
     },
     getMyExamResultDetail: async (
       examId: number
@@ -120,7 +154,7 @@ const api = {
         `/user/my_exam_result_detail?examId=${examId}`
       );
       if (res.data && res.data.exam && res.data.exam.questions) {
-        res.data.exam.questions = res.data.exam.questions.map(_enrichQuestion);
+        res.data.exam.questions = _enrichQuestions(res.data.exam.questions);
       }
       return res.data;
     },
@@ -131,6 +165,8 @@ const api = {
       fullname?: string;
       username?: string;
       email?: string;
+      keyword?: string;
+      role?: Role;
     }): Promise<PagedResponse<UserProfile>> => {
       const queryParams = new URLSearchParams();
       const pageNum =
@@ -139,15 +175,15 @@ const api = {
             ? params.pageNum - 1
             : 0
           : 0;
-      queryParams.append("pageNum", String(pageNum));
-      queryParams.append("pageSize", String(params.pageSize || 10));
       if (params.id) queryParams.append("id", String(params.id));
       if (params.fullname) queryParams.append("fullname", params.fullname);
       if (params.username) queryParams.append("username", params.username);
       if (params.email) queryParams.append("email", params.email);
+      if (params.keyword) queryParams.append("keyword", params.keyword);
+      if (params.role) queryParams.append("role", params.role);
 
-      const res = await axiosClient.get(`/user/list?${queryParams.toString()}`);
-      return res.data;
+      const query = queryParams.toString();
+      return _getPage<UserProfile>(query ? `/user/list?${query}` : "/user/list", pageNum, params.pageSize || 10);
     },
   },
 
@@ -159,12 +195,8 @@ const api = {
       userId?: number
     ): Promise<PagedResponse<ExamResult>> => {
       const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
-      let url = `/exam_result/list?pageNum=${apiPageNum}&pageSize=${pageSize}`;
-      if (userId) {
-        url += `&userId=${userId}`;
-      }
-      const res = await axiosClient.get(url);
-      return res.data;
+      const url = userId ? `/exam_result/list_by_admin?userId=${userId}` : "/exam_result/list";
+      return _getPage<ExamResult>(url, apiPageNum, pageSize);
     },
     getListByUser: async (
       userId: number,
@@ -172,10 +204,7 @@ const api = {
       pageSize = 10
     ): Promise<PagedResponse<ExamResult>> => {
       const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
-      const res = await axiosClient.get(
-        `/exam_result/list?userId=${userId}&pageNum=${apiPageNum}&pageSize=${pageSize}`
-      );
-      return res.data;
+      return _getPage<ExamResult>(`/exam_result/list_by_admin?userId=${userId}`, apiPageNum, pageSize);
     },
     getDetailByAdmin: async (
       userId: number,
@@ -185,7 +214,7 @@ const api = {
         `/exam_result/detail_by_admin?userId=${userId}&examId=${examId}`
       );
       if (res.data && res.data.exam && res.data.exam.questions) {
-        res.data.exam.questions = res.data.exam.questions.map(_enrichQuestion);
+        res.data.exam.questions = _enrichQuestions(res.data.exam.questions);
       }
       return res.data;
     },
@@ -225,17 +254,15 @@ const api = {
       pageSize = 10
     ): Promise<PagedResponse<Exam>> => {
       const apiPageNum = pageNum > 0 ? pageNum - 1 : 0;
-      const res = await axiosClient.get(
-        `/exams/list?pageNum=${apiPageNum}&pageSize=${pageSize}`
-      );
-      return res.data;
+      const page = await _getPage<Exam>("/exams/list", apiPageNum, pageSize);
+      return { ...page, content: page.content.map(_normalizeListedExam) };
     },
 
     getDetail: async (id: number): Promise<Exam> => {
       const res = await axiosClient.get(`/exams/detail?id=${id}`);
       // Also enrich questions within the exam detail
       if (res.data && res.data.questions) {
-        res.data.questions = res.data.questions.map(_enrichQuestion);
+        res.data.questions = _enrichQuestions(res.data.questions);
       }
       return res.data;
     },
@@ -243,7 +270,7 @@ const api = {
     getAvailableDetail: async (id: number): Promise<Exam> => {
       const res = await axiosClient.get(`/exams/available/detail?id=${id}`);
       if (res.data?.questions) {
-        res.data.questions = res.data.questions.map(_enrichQuestion);
+        res.data.questions = _enrichQuestions(res.data.questions);
       }
       return res.data;
     },
@@ -349,27 +376,50 @@ const api = {
       await axiosClient.delete(`/questions/delete?id=${id}`);
     },
 
+    uploadImage: async (file: File): Promise<string> => {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await axiosClient.post("/questions/images", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return res.data.url;
+    },
+
+    previewImport: async (file: File, subjectName: string): Promise<ImportQuestionRow[]> => {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("subject", subjectName);
+      const res = await axiosClient.post("/questions/import-preview", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return res.data;
+    },
+
     importFromFile: async (
       file: File,
       subjectName: string,
-      action: string
-    ): Promise<string> => {
+      action: string,
+      rows: number[]
+    ): Promise<{ saved: number; total: number }> => {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("subject", subjectName);
       formData.append("action", action);
+      formData.append("rows", rows.join(","));
 
       const res = await axiosClient.post("/questions/import-file", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
       });
-      return res.data; // Backend returns a string message
+      // Backend trả câu thông báo "… 8 / 10"
+      const [, saved, total] = /(\d+)\s*\/\s*(\d+)/.exec(String(res.data)) ?? [];
+      return { saved: Number(saved ?? 0), total: Number(total ?? rows.length) };
     },
-    downloadWordTemplate: async (): Promise<void> => {
-      const res = await axiosClient.get("/questions/template/word", { responseType: "blob" });
+    downloadTemplate: async (format: "word" | "excel"): Promise<void> => {
+      const res = await axiosClient.get(`/questions/template/${format}`, { responseType: "blob" });
       const url = URL.createObjectURL(res.data);
-      const anchor = document.createElement("a"); anchor.href = url; anchor.download = "mau-import-cau-hoi.docx"; anchor.click();
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = `LEARNOVA_Mau_Cau_Hoi.${format === "word" ? "docx" : "xlsx"}`; anchor.click();
       URL.revokeObjectURL(url);
     },
   },
@@ -428,8 +478,7 @@ const api = {
 
   school_classes: {
     getList: async (pageNum = 1, pageSize = 20): Promise<PagedResponse<SchoolClass>> => {
-      const res = await axiosClient.get(`/school_class/list?pageNum=${Math.max(pageNum - 1, 0)}&pageSize=${pageSize}`);
-      return res.data;
+      return _getPage<SchoolClass>("/school_class/list", Math.max(pageNum - 1, 0), pageSize);
     },
     getDetail: async (id: number): Promise<SchoolClass> => {
       const res = await axiosClient.get(`/school_class/detail?id=${id}`);
@@ -446,13 +495,8 @@ const api = {
 
   teachers: {
     getList: async (pageNum = 1, pageSize = 100, keyword = ""): Promise<PagedResponse<Teacher>> => {
-      const query = new URLSearchParams({
-        pageNum: String(Math.max(pageNum - 1, 0)),
-        pageSize: String(pageSize),
-      });
-      if (keyword.trim()) query.set("keyword", keyword.trim());
-      const res = await axiosClient.get(`/teachers/list?${query.toString()}`);
-      return res.data;
+      const url = keyword.trim() ? `/teachers/list?keyword=${encodeURIComponent(keyword.trim())}` : "/teachers/list";
+      return _getPage<Teacher>(url, Math.max(pageNum - 1, 0), pageSize);
     },
     delete: async (id: number): Promise<void> => {
       await axiosClient.delete(`/teachers/delete?id=${id}`);
@@ -472,15 +516,13 @@ const api = {
       const res = await axiosClient.get(`/students/lookup?code=${encodeURIComponent(code.trim())}`);
       return res.data;
     },
-    getList: async (params: { classId?: number; keyword?: string; pageNum?: number; pageSize?: number } = {}): Promise<PagedResponse<Student>> => {
-      const query = new URLSearchParams({
-        pageNum: String(params.pageNum ?? 0),
-        pageSize: String(params.pageSize ?? 100),
-      });
+    getList: async (params: { classId?: number; keyword?: string; unassigned?: boolean; pageNum?: number; pageSize?: number } = {}): Promise<PagedResponse<Student>> => {
+      const query = new URLSearchParams();
       if (params.classId != null) query.set("classId", String(params.classId));
       if (params.keyword?.trim()) query.set("keyword", params.keyword.trim());
-      const res = await axiosClient.get(`/students/list?${query.toString()}`);
-      return res.data;
+      if (params.unassigned) query.set("unassigned", "true");
+      const url = query.size ? `/students/list?${query.toString()}` : "/students/list";
+      return _getPage<Student>(url, params.pageNum ?? 0, params.pageSize ?? 100);
     },
     assignManyToClass: async (classId: number, studentIds: number[]): Promise<void> => {
       await axiosClient.post("/students/assign-students-class", { classId, studentIds });
@@ -500,6 +542,18 @@ const api = {
   teaching_assignments: {
     getByClass: async (classId: number): Promise<TeachingAssignment[]> => {
       const res = await axiosClient.get(`/teaching-assignments/class?classId=${classId}`);
+      return res.data;
+    },
+    getAll: async (): Promise<TeachingAssignment[]> => {
+      const res = await axiosClient.get("/teaching-assignments/list");
+      return res.data;
+    },
+    getMine: async (): Promise<TeachingAssignment[]> => {
+      const res = await axiosClient.get("/teaching-assignments/mine");
+      return res.data;
+    },
+    createMany: async (teacherId: number, subjectId: number, classIds: number[]): Promise<TeachingAssignment[]> => {
+      const res = await axiosClient.post("/teaching-assignments/many", { teacherId, subjectId, classIds });
       return res.data;
     },
     create: async (teacherId: number, subjectId: number, classId: number): Promise<TeachingAssignment> => {

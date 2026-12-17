@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Card from "../../components/Card";
+import { Link } from "react-router-dom";
 import Button from "../../components/Button";
 import apiService from "../../services/api";
 import type { EducationLevel, SaveEducationLevelRequest } from "../../types";
 import EducationLevelModal from "../../components/teacher/EducationLevelModal";
-import { Input, Pagination } from "antd";
+import { App, Empty, Input, Pagination, Skeleton } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 
 const PAGE_SIZE = 8;
 
 const EducationLevelsPage: React.FC = () => {
+  const { message, modal } = App.useApp();
   const [levels, setLevels] = useState<EducationLevel[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +28,7 @@ const EducationLevelsPage: React.FC = () => {
       setError(null);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "An unexpected error occurred."
+        err instanceof Error ? err.message : "Không thể tải danh sách cấp học."
       );
     } finally {
       setIsLoading(false);
@@ -47,43 +49,34 @@ const EducationLevelsPage: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleDelete = async (levelId: number) => {
-    if (
-      window.confirm(
-        "Bạn có chắc chắn muốn xóa cấp học này? Các khối lớp liên quan có thể bị ảnh hưởng."
-      )
-    ) {
+  const handleDelete = (level: EducationLevel) => modal.confirm({
+    title: `Xóa cấp học ${level.name}?`,
+    content: "Các khối lớp thuộc cấp này vẫn được giữ lại nhưng sẽ chuyển thành “Chưa phân cấp”.",
+    okText: "Xóa cấp học", cancelText: "Hủy", okButtonProps: { danger: true },
+    onOk: async () => {
       try {
-        await apiService.education_levels.delete(levelId);
+        await apiService.education_levels.delete(level.id);
+        message.success("Đã xóa cấp học.");
         await fetchLevels();
-        alert("Xóa cấp học thành công!");
       } catch (err) {
-        alert(
-          `Lỗi khi xóa: ${
-            err instanceof Error ? err.message : "Lỗi không xác định"
-          }`
-        );
+        message.error(err instanceof Error ? err.message : "Không thể xóa cấp học.");
       }
-    }
-  };
+    },
+  });
 
   const handleSave = async (data: SaveEducationLevelRequest) => {
     try {
       await apiService.education_levels.save(data);
       setIsModalOpen(false);
       await fetchLevels();
-      alert(editingLevel ? "Cập nhật thành công!" : "Tạo mới thành công!");
+      message.success(editingLevel ? "Đã cập nhật cấp học." : "Đã thêm cấp học.");
     } catch (err) {
-      alert(
-        `Lỗi khi lưu: ${
-          err instanceof Error ? err.message : "Lỗi không xác định"
-        }`
-      );
+      message.error(err instanceof Error ? err.message : "Không thể lưu cấp học.");
       throw err;
     }
   };
 
-  if (isLoading) return <p>Đang tải...</p>;
+  if (isLoading && !levels.length) return <Card><Skeleton active paragraph={{ rows: 5 }} /></Card>;
   if (error) return <p className="text-red-500">Lỗi: {error}</p>;
   const normalizedKeyword = keyword.trim().toLocaleLowerCase("vi");
   const filteredLevels = levels.filter((level) => `${level.name} ${level.code}`.toLocaleLowerCase("vi").includes(normalizedKeyword));
@@ -103,10 +96,12 @@ const EducationLevelsPage: React.FC = () => {
         {visibleLevels.map((level) => (
           <Card
             key={level.id}
-            className="group relative text-center p-6 hover:shadow-lg transition-shadow"
+            className="relative pt-8! text-center hover:shadow-lg transition-shadow"
           >
-            <div className="absolute top-2 right-2 z-10 flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="absolute top-2 right-2 z-10 flex items-center space-x-1">
               <button
+                type="button"
+                aria-label={`Sửa ${level.name}`}
                 onClick={() => handleOpenEditModal(level)}
                 className="p-2 text-slate-500 hover:text-sky-600 rounded-full hover:bg-slate-100"
               >
@@ -126,7 +121,9 @@ const EducationLevelsPage: React.FC = () => {
                 </svg>
               </button>
               <button
-                onClick={() => handleDelete(level.id)}
+                type="button"
+                aria-label={`Xóa ${level.name}`}
+                onClick={() => handleDelete(level)}
                 className="p-2 text-slate-500 hover:text-red-600 rounded-full hover:bg-slate-100"
               >
                 <svg
@@ -147,9 +144,11 @@ const EducationLevelsPage: React.FC = () => {
             </div>
             <h3 className="text-xl font-bold text-slate-800">{level.name}</h3>
             <p className="text-sm text-slate-500">{level.code}</p>
+            <Link to={`/teacher/grades?level=${encodeURIComponent(level.name)}`} className="text-sm font-semibold text-blue-600! hover:text-blue-800!">Xem các khối →</Link>
           </Card>
         ))}
       </div>
+      {filteredLevels.length === 0 && <Card><Empty description={keyword ? "Không tìm thấy cấp học phù hợp" : "Chưa có cấp học nào"} /></Card>}
       {filteredLevels.length > PAGE_SIZE && <div className="mt-6 flex justify-center"><Pagination current={safePage} pageSize={PAGE_SIZE} total={filteredLevels.length} showSizeChanger={false} onChange={setPage} /></div>}
       <EducationLevelModal
         isOpen={isModalOpen}

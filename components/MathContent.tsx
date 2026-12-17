@@ -14,7 +14,8 @@ const MathContent: React.FC<MathContentProps> = ({ content, className = "", as =
 
   useEffect(() => {
     const element = containerRef.current;
-    if (!element) return;
+    // renderMathContent đã dựng MathML; chỉ tải MathJax khi còn công thức chưa dựng được.
+    if (!element || !/\$|\\\(|\\\[/.test(element.textContent ?? "")) return;
     void loadMathJax().then(() => {
       window.MathJax?.typesetClear?.([element]);
       return window.MathJax?.typesetPromise?.([element]);

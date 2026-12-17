@@ -15,9 +15,10 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
 }) => {
   const formatTime = (seconds: number) => {
     if (seconds < 0) return "00:00";
-    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
     const secs = seconds % 60;
-    return `${minutes.toString().padStart(2, "0")}:${secs
+    return `${hours ? `${hours}:` : ""}${minutes.toString().padStart(2, "0")}:${secs
       .toString()
       .padStart(2, "0")}`;
   };
@@ -30,7 +31,7 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
           Câu hỏi {currentQuestionIndex + 1}/{totalQuestions}
         </p>
       </div>
-      <div className={`flex items-center space-x-2 rounded-xl px-4 py-2.5 font-black tabular-nums ${timeLeft <= 300 ? "animate-pulse bg-red-100 text-red-700" : "bg-slate-900 text-white"}`}>
+      <div role="timer" aria-label="Thời gian còn lại" className={`flex w-fit shrink-0 items-center space-x-2 rounded-xl px-4 py-2.5 font-black tabular-nums ${timeLeft <= 300 ? "animate-pulse bg-red-100 text-red-700" : "bg-slate-900 text-white"}`}>
         <svg
           xmlns="http://www.w3.org/2000/svg"
           className="h-6 w-6"

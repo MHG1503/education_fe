@@ -16,14 +16,16 @@ import {
 import { App, Empty, Input, Pagination, Progress, Select, Skeleton } from "antd";
 import Button from "../../components/Button";
 import apiService from "../../services/api";
+import { loadStudentExams } from "../../services/studentExams";
 import { getExamStatus } from "../../services/examExport";
+import { formatScore, isGraded } from "../../services/examResult";
 import type { Exam, ExamResult, Student, Subject } from "../../types";
 
 const PAGE_SIZE = 6;
 
 interface DisplayExam extends Exam {
   status: "completed" | "available" | "upcoming" | "closed";
-  score?: number;
+  score?: number | null;
 }
 
 const subjectStyles = [
@@ -51,24 +53,18 @@ const StudentDashboard: React.FC = () => {
     try {
       setIsLoading(true);
       setError(null);
-      const [examPage, resultPage, subjectPage, studentProfile] = await Promise.all([
-        apiService.exams.getAvailable({ pageNum: 1, pageSize: 100 }),
-        apiService.user.getMyExamResults(1, 100),
-        apiService.subjects.getList(0, 100),
-        apiService.students.getMe(),
-      ]);
-      const resultMap = new Map(resultPage.content.map((result) => [result.exam.id, result]));
-      setResults(resultPage.content);
-      setSubjects(subjectPage.content);
+      const [data, studentProfile] = await Promise.all([loadStudentExams(), apiService.students.getMe()]);
+      setResults(data.results);
+      setSubjects(data.subjects);
       setStudent(studentProfile);
-      setExams(examPage.content.map((exam) => {
-        const result = resultMap.get(exam.id);
+      const order = { available: 0, upcoming: 1, completed: 2, closed: 3 };
+      setExams(data.exams.map((exam): DisplayExam => {
+        const result = data.resultByExam.get(exam.id);
         const examStatus = getExamStatus(exam);
-        const subject = exam.subject || subjectPage.content.find((item) => item.subjectName === exam.subjectName) || { id: 0, subjectName: exam.subjectName || "Môn học" };
         return result
-          ? { ...exam, subject, status: "completed", score: result.score }
-          : { ...exam, subject, status: examStatus === "SCHEDULED" ? "upcoming" : examStatus === "CLOSED" ? "closed" : "available" };
-      }));
+          ? { ...exam, status: "completed", score: result.score }
+          : { ...exam, status: examStatus === "SCHEDULED" ? "upcoming" : examStatus === "CLOSED" ? "closed" : "available" };
+      }).sort((a, b) => order[a.status] - order[b.status]));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể tải không gian học tập.");
     } finally {
@@ -89,14 +85,14 @@ const StudentDashboard: React.FC = () => {
   }, [exams, keyword, selectedSubjectId]);
 
   const metrics = useMemo(() => {
-    const scores = results.map((result) => result.score || 0);
-    const completed = scores.length;
-    const average = completed ? scores.reduce((sum, score) => sum + score, 0) / completed : 0;
+    const scores = results.filter(isGraded).map((result) => result.score);
+    const completed = results.length;
+    const average = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : 0;
     const passed = scores.filter((score) => score >= 5).length;
     return {
       average,
       completed,
-      passedPercent: completed ? Math.round((passed * 100) / completed) : 0,
+      passedPercent: scores.length ? Math.round((passed * 100) / scores.length) : 0,
       available: exams.filter((exam) => exam.status === "available").length,
       upcoming: exams.filter((exam) => exam.status === "upcoming").length,
     };
@@ -118,7 +114,7 @@ const StudentDashboard: React.FC = () => {
         <div className="student-hero__orb student-hero__orb--two" />
         <div className="relative grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-[.16em] text-blue-50"><FireFilled className="text-amber-300" /> Không gian học tập của bạn</span>
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-[.16em] text-blue-50"><FireFilled className="text-amber-300!" /> Không gian học tập của bạn</span>
             <h2 className="mt-4 max-w-3xl text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">Chào {displayName},<br /><span className="text-cyan-200">hôm nay mình học gì?</span></h2>
             <p className="mt-4 max-w-2xl text-sm leading-7 text-blue-100 sm:text-base">Đề mới, kết quả gần đây và tiến độ học tập được gom lại để bạn luôn biết bước tiếp theo.</p>
             <div className="mt-6 flex flex-wrap gap-3">
@@ -127,7 +123,7 @@ const StudentDashboard: React.FC = () => {
             </div>
           </div>
           <div className="rounded-3xl border border-white/20 bg-white/12 p-5 backdrop-blur-xl">
-            <div className="flex items-center justify-between"><span className="text-sm font-bold text-blue-100">Nhịp học của bạn</span><RocketOutlined className="text-2xl text-cyan-200" /></div>
+            <div className="flex items-center justify-between"><span className="text-sm font-bold text-blue-100">Nhịp học của bạn</span><RocketOutlined className="text-2xl text-cyan-200!" /></div>
             <div className="mt-5 flex items-center gap-5"><Progress type="circle" percent={metrics.passedPercent} size={106} strokeColor={{ "0%": "#67e8f9", "100%": "#fbbf24" }} trailColor="rgba(255,255,255,.16)" format={(value) => <span className="font-black text-white">{value}%</span>} /><div><p className="text-3xl font-black">{metrics.average.toFixed(1)}</p><p className="text-sm text-blue-100">điểm trung bình</p><p className="mt-2 text-xs text-blue-200">{metrics.completed} bài đã hoàn thành</p></div></div>
           </div>
         </div>
@@ -137,9 +133,9 @@ const StudentDashboard: React.FC = () => {
         <div className="flex min-w-0 items-start gap-4">
           <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-xl ${student?.className ? "bg-emerald-600 text-white" : "bg-amber-500 text-white"}`}><TeamOutlined /></span>
           <div className="min-w-0">
-            <p className={`text-xs font-extrabold uppercase tracking-[.16em] ${student?.className ? "text-emerald-700" : "text-amber-700"}`}>{student?.className ? "Lớp học hiện tại" : "Bạn chưa được xếp lớp"}</p>
-            <h3 className="mt-1 text-xl font-black text-slate-900">{student?.className ? `${student.classCode || ""} · ${student.className}` : "Gửi mã học sinh cho giáo viên"}</h3>
-            <p className="mt-1 text-sm leading-6 text-slate-600">{student?.className ? "Các đề hiển thị được giới hạn đúng theo lớp mà giáo viên đã phân công." : "Giáo viên sẽ tìm đúng mã này và thêm bạn vào lớp. Học sinh không thể tự tham gia lớp."}</p>
+            <p className={`text-xs font-extrabold uppercase tracking-[.16em] ${student?.className ? "text-emerald-700" : "text-amber-700"}`}>{student?.className ? "Lớp học hiện tại" : "Học tự do"}</p>
+            <h3 className="mt-1 text-xl font-black text-slate-900">{student?.className ? `${student.classCode || ""} · ${student.className}` : "Luyện tập với đề công khai"}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-600">{student?.className ? "Bạn có thể làm đề công khai và đề được giao cho lớp." : "Gửi mã học sinh cho giáo viên nếu bạn muốn nhận thêm đề riêng của lớp."}</p>
           </div>
         </div>
         {student && <button type="button" onClick={() => void navigator.clipboard.writeText(student.code).then(() => message.success("Đã sao chép mã học sinh."))} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 font-mono text-sm font-black text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700"><span>{student.code}</span><CopyOutlined /></button>}
@@ -155,7 +151,7 @@ const StudentDashboard: React.FC = () => {
       </section>
 
       {subjects.length > 0 && <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_40px_rgb(15_23_42/.05)] sm:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="student-eyebrow">Học theo môn</p><h3 className="mt-1 text-2xl font-black text-slate-900">Chọn một môn để bắt đầu</h3></div><Link to="/student/practice" className="font-bold text-blue-600 hover:text-blue-800">Xem tất cả <ArrowRightOutlined /></Link></div>
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="student-eyebrow">Học theo môn</p><h3 className="mt-1 text-2xl font-black text-slate-900">Chọn một môn để bắt đầu</h3></div><Link to="/student/practice" className="font-bold text-blue-600! hover:text-blue-800!">Xem tất cả <ArrowRightOutlined /></Link></div>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">{subjects.slice(0, 6).map((subject, index) => {
           const count = exams.filter((exam) => exam.subject?.id === subject.id && exam.status !== "closed").length;
           return <button type="button" key={subject.id} onClick={() => { setSelectedSubjectId(subject.id); document.getElementById("student-exam-list")?.scrollIntoView({ behavior: "smooth" }); }} className="group rounded-2xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:-translate-y-1 hover:border-blue-200 hover:bg-white hover:shadow-lg"><span className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br text-lg text-white shadow-md ${subjectStyles[index % subjectStyles.length]}`}><BookOutlined /></span><strong className="mt-3 block truncate text-slate-900">{subject.subjectName}</strong><small className="text-slate-500">{count} đề có thể xem</small></button>;
@@ -163,16 +159,16 @@ const StudentDashboard: React.FC = () => {
       </section>}
 
       <section id="student-exam-list" className="scroll-mt-28 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_40px_rgb(15_23_42/.05)] sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><p className="student-eyebrow">Đề dành cho lớp của bạn</p><h3 className="mt-1 text-2xl font-black text-slate-900">Tiếp tục hành trình học tập</h3></div><div className="grid gap-3 sm:grid-cols-[minmax(230px,340px)_210px]"><Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Tìm tên đề, môn học..." value={keyword} onChange={(event) => setKeyword(event.target.value)} /><Select allowClear size="large" placeholder="Tất cả môn học" value={selectedSubjectId} onChange={setSelectedSubjectId} options={subjects.map((subject) => ({ value: subject.id, label: subject.subjectName }))} /></div></div>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><p className="student-eyebrow">{student?.className ? "Đề dành cho lớp của bạn" : "Đề dành cho bạn"}</p><h3 className="mt-1 text-2xl font-black text-slate-900">Tiếp tục hành trình học tập</h3></div><div className="grid gap-3 sm:grid-cols-[minmax(230px,340px)_210px]"><Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Tìm tên đề, môn học..." value={keyword} onChange={(event) => setKeyword(event.target.value)} /><Select allowClear size="large" placeholder="Tất cả môn học" aria-label="Lọc theo môn học" value={selectedSubjectId} onChange={setSelectedSubjectId} options={subjects.map((subject) => ({ value: subject.id, label: subject.subjectName }))} /></div></div>
 
         {visibleExams.length ? <div className="mt-6 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">{visibleExams.map((exam, index) => <article key={exam.id} className="student-exam-card group">
           <div className={`student-exam-card__cover bg-gradient-to-br ${subjectStyles[index % subjectStyles.length]}`}><BookOutlined /><span>{exam.subject?.subjectName || "Môn học"}</span></div>
-          <div className="flex flex-1 flex-col p-5"><div className="flex items-center justify-between gap-2"><span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${exam.status === "completed" ? "bg-emerald-100 text-emerald-700" : exam.status === "available" ? "bg-blue-100 text-blue-700" : exam.status === "upcoming" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{exam.status === "completed" ? "Đã hoàn thành" : exam.status === "available" ? "Đang mở" : exam.status === "upcoming" ? "Sắp diễn ra" : "Đã kết thúc"}</span><span className="text-xs font-semibold text-slate-500"><ClockCircleOutlined /> {exam.durationMinutes} phút</span></div><h4 className="mt-4 line-clamp-2 text-lg font-black text-slate-900 group-hover:text-blue-700">{exam.title}</h4><p className="mt-2 line-clamp-2 flex-1 text-sm leading-6 text-slate-500">{exam.description || "Đề ôn tập được giáo viên giao cho lớp."}</p><div className="mt-5 border-t border-slate-100 pt-4">{exam.status === "completed" ? <div className="flex items-center justify-between"><strong className="text-xl text-emerald-600">{exam.score?.toFixed(1)} điểm</strong><Button as={Link} to="/student/history" size="sm" variant="light">Xem lại</Button></div> : exam.status === "available" ? <Button as={Link} to={`/student/quiz/${exam.id}`} className="w-full" size="md">Bắt đầu làm bài <ArrowRightOutlined /></Button> : <p className="text-sm font-semibold text-slate-500">{exam.status === "upcoming" && exam.time ? `Mở lúc ${new Date(exam.time.replace(" ", "T")).toLocaleString("vi-VN")}` : "Đề đã đóng"}</p>}</div></div>
-        </article>)}</div> : <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-10"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={student?.className ? "Chưa có đề phù hợp với bộ lọc" : "Bạn sẽ thấy đề sau khi giáo viên thêm vào lớp"} /></div>}
+          <div className="flex flex-1 flex-col p-5"><div className="flex items-center justify-between gap-2"><span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${exam.status === "completed" ? "bg-emerald-100 text-emerald-700" : exam.status === "available" ? "bg-blue-100 text-blue-700" : exam.status === "upcoming" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{exam.status === "completed" ? "Đã hoàn thành" : exam.status === "available" ? "Đang mở" : exam.status === "upcoming" ? "Sắp diễn ra" : "Đã kết thúc"}</span><span className="text-xs font-semibold text-slate-500"><ClockCircleOutlined /> {exam.durationMinutes} phút</span></div><h4 className="mt-4 line-clamp-2 text-lg font-black text-slate-900 group-hover:text-blue-700">{exam.title}</h4><p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{exam.description || (exam.classId == null ? "Đề luyện tập công khai cho mọi học sinh." : "Đề ôn tập được giáo viên giao cho lớp.")}</p><div className="mt-auto pt-5"><div className="border-t border-slate-100 pt-4">{exam.status === "completed" ? <div className="flex items-center justify-between"><strong className="text-xl text-emerald-600">{exam.score == null ? "Đang chờ chấm" : `${formatScore(exam.score)} điểm`}</strong><Button as={Link} to="/student/history" size="sm" variant="light">Xem lại</Button></div> : exam.status === "available" ? <Button as={Link} to={`/student/quiz/${exam.id}`} className="w-full" size="md">Bắt đầu làm bài <ArrowRightOutlined /></Button> : <p className="text-sm font-semibold text-slate-500">{exam.status === "upcoming" && exam.time ? `Mở lúc ${new Date(exam.time.replace(" ", "T")).toLocaleString("vi-VN")}` : "Đề đã đóng"}</p>}</div></div></div>
+        </article>)}</div> : <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-10"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={student?.className ? "Chưa có đề phù hợp với bộ lọc" : keyword || selectedSubjectId ? "Chưa có đề phù hợp với bộ lọc" : "Chưa có đề công khai nào được công bố"} /></div>}
         {filteredExams.length > PAGE_SIZE && <div className="mt-6 flex justify-center border-t border-slate-100 pt-5"><Pagination current={safePage} pageSize={PAGE_SIZE} total={filteredExams.length} showSizeChanger={false} onChange={setPage} /></div>}
       </section>
 
-      {recentResults.length > 0 && <section className="rounded-3xl bg-slate-950 p-5 text-white sm:p-6"><div className="flex items-end justify-between gap-3"><div><p className="text-xs font-extrabold uppercase tracking-[.16em] text-cyan-300">Hoạt động gần đây</p><h3 className="mt-1 text-2xl font-black">Những bài bạn vừa hoàn thành</h3></div><Link to="/student/history" className="hidden font-bold text-cyan-300 hover:text-cyan-200 sm:block">Xem lịch sử <ArrowRightOutlined /></Link></div><div className="mt-5 grid gap-3 lg:grid-cols-3">{recentResults.map((result) => <article key={result.id} className="rounded-2xl border border-white/10 bg-white/5 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate font-bold">{result.exam.title}</p><p className="mt-1 text-xs text-slate-400">{result.exam.subjectName} · {result.finishedAt ? new Date(result.finishedAt).toLocaleDateString("vi-VN") : "Đã nộp"}</p></div><strong className={`text-xl ${result.score >= 8 ? "text-emerald-300" : result.score >= 5 ? "text-cyan-300" : "text-amber-300"}`}>{result.score.toFixed(1)}</strong></div></article>)}</div></section>}
+      {recentResults.length > 0 && <section className="rounded-3xl bg-slate-950 p-5 text-white sm:p-6"><div className="flex items-end justify-between gap-3"><div><p className="text-xs font-extrabold uppercase tracking-[.16em] text-cyan-300">Hoạt động gần đây</p><h3 className="mt-1 text-2xl font-black">Những bài bạn vừa hoàn thành</h3></div><Link to="/student/history" className="shrink-0 text-sm font-bold text-cyan-300! hover:text-cyan-200!">Xem lịch sử <ArrowRightOutlined /></Link></div><div className="mt-5 grid gap-3 lg:grid-cols-3">{recentResults.map((result) => <article key={result.id} className="rounded-2xl border border-white/10 bg-white/5 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate font-bold">{result.exam.title}</p><p className="mt-1 text-xs text-slate-400">{result.exam.subjectName} · {result.finishedAt ? new Date(result.finishedAt).toLocaleDateString("vi-VN") : "Đã nộp"}</p></div><strong className={`text-xl ${result.score == null ? "text-slate-300" : result.score >= 8 ? "text-emerald-300" : result.score >= 5 ? "text-cyan-300" : "text-amber-300"}`}>{formatScore(result.score)}</strong></div></article>)}</div></section>}
     </div>
   );
 };

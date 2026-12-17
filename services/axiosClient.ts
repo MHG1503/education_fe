@@ -13,6 +13,12 @@ interface RetryableRequest extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
+// Bean Validation trả map { field: message }, không có khóa "message".
+const validationMessage = (data: unknown): string => {
+  if (!data || typeof data !== "object" || data instanceof Blob || "error" in data) return "";
+  return Object.values(data).filter((value): value is string => typeof value === "string").join(" · ");
+};
+
 let refreshRequest: Promise<LoginResponse> | null = null;
 
 axiosClient.interceptors.request.use((config) => {
@@ -50,20 +56,31 @@ axiosClient.interceptors.response.use(
       }
     }
 
-    if (error.response?.status === 401) clearSession();
+    if (error.response?.status === 401) {
+      clearSession();
+      if (!isAuthRequest) {
+        window.location.hash = "#/login";
+        return Promise.reject(new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."));
+      }
+    }
     if (error.response?.status === 429) {
       const retryAfter = Number(error.response.headers?.["retry-after"] || 1);
       return Promise.reject(
         new Error(`Bạn thao tác quá nhanh. Vui lòng thử lại sau ${retryAfter} giây.`)
       );
     }
+    if ([502, 503, 504].includes(error.response?.status ?? 0)) {
+      return Promise.reject(new Error("Máy chủ ứng dụng tạm thời chưa sẵn sàng. Vui lòng thử lại sau ít phút."));
+    }
     const responseData = error.response?.data;
     const serverMessage = typeof responseData === "string"
       ? responseData.trim()
-      : responseData?.message;
+      : responseData?.message || validationMessage(responseData);
     const message = serverMessage ||
-      (error.response?.status === 401 || error.response?.status === 403
+      (isAuthRequest && (error.response?.status === 401 || error.response?.status === 403)
         ? "Email hoặc mật khẩu không chính xác."
+        : error.response?.status === 403
+          ? "Bạn không có quyền thực hiện thao tác này."
         : error.response
           ? `Máy chủ từ chối yêu cầu (${error.response.status}).`
           : "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.");

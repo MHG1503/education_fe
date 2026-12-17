@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Skeleton } from "antd";
 import ProfileCard from "../../components/profile/ProfileCard";
 import Card from "../../components/Card";
 import type { UserProfile } from "../../types";
@@ -33,7 +34,7 @@ const TeacherProfilePage: React.FC = () => {
   if (isLoading) {
     return (
       <Card>
-        <p>Đang tải thông tin hồ sơ...</p>
+        <Skeleton active avatar paragraph={{ rows: 5 }} />
       </Card>
     );
   }
@@ -60,39 +61,34 @@ const TeacherProfilePage: React.FC = () => {
         <ProfileCard
           name={user.fullname || user.username}
           email={user.email}
-          avatarUrl={
-            user.image ||
-            `https://ui-avatars.com/api/?name=${encodeURIComponent(
-              user.fullname || user.username
-            )}&background=4338ca&color=fff&size=150`
-          }
+          avatarUrl={user.image}
         />
       </div>
 
-      <div className="lg:col-span-2 space-y-6">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-6 lg:col-span-2">
         <Card>
-          <h3 className="text-xl font-bold text-slate-800 border-b pb-3 mb-4">
+          <h3 className="text-xl font-bold text-slate-800 border-b border-slate-200 pb-3 mb-4">
             Thông tin cá nhân
           </h3>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-600">
+              <p className="text-sm font-medium text-slate-600">
                 Họ và tên
-              </label>
+              </p>
               <p className="mt-1 text-slate-900">
                 {user.fullname || "Chưa cập nhật"}
               </p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-600">
+              <p className="text-sm font-medium text-slate-600">
                 Tên đăng nhập
-              </label>
+              </p>
               <p className="mt-1 text-slate-900">{user.username}</p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-600">
+              <p className="text-sm font-medium text-slate-600">
                 Email
-              </label>
+              </p>
               <p className="mt-1 text-slate-900">{user.email}</p>
             </div>
           </div>

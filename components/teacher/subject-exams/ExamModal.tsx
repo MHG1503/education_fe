@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { App as AntApp, Select } from "antd";
+import { App as AntApp, Alert, Select } from "antd";
 import Button from "../../Button";
 import Input from "../../Input";
 import apiService from "../../../services/api";
+import { loadMyAssignments } from "../../../services/teacherScope";
+import { getExamEnd } from "../../../services/examExport";
 import MathContent from "../../MathContent";
 import type {
   Exam,
@@ -21,6 +23,8 @@ interface ExamModalProps {
   subjectId: number;
 }
 
+const formatMoment = (value: Date) => value.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+
 const ExamModal: React.FC<ExamModalProps> = ({
   isOpen,
   onClose,
@@ -28,15 +32,17 @@ const ExamModal: React.FC<ExamModalProps> = ({
   editingExam,
   subjectId,
 }) => {
-  const { message } = AntApp.useApp();
+  const { message, modal } = AntApp.useApp();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(45);
   const [time, setTime] = useState("");
   const [totalMarks, setTotalMarks] = useState(10);
-  const [isPublished, setIsPublished] = useState(false);
+  // Nút bấm quyết định lưu nháp hay công bố; đề đang công bố thì giữ nguyên khi sửa.
+  const publishRef = useRef(false);
+  const wasPublished = editingExam?.isPublished ?? false;
   const [selectedGradeId, setSelectedGradeId] = useState<number | undefined>();
-  const [selectedClassId, setSelectedClassId] = useState<number | undefined>();
+  const [selectedClassId, setSelectedClassId] = useState<number | "all" | undefined>();
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<Set<number>>(
     new Set()
   );
@@ -87,10 +93,12 @@ const ExamModal: React.FC<ExamModalProps> = ({
 
   const fetchClasses = useCallback(async () => {
     try {
-      const classData = await apiService.school_classes.getList(1, 100);
-      setClasses(classData.content);
+      const [classData, assignments] = await Promise.all([apiService.school_classes.getList(1, 500), loadMyAssignments()]);
+      // Giáo viên chỉ giao riêng được cho lớp mình dạy đúng môn của đề.
+      const allowed = assignments && new Set(assignments.filter((item) => item.subjectId === subjectId).map((item) => item.classId));
+      setClasses(allowed ? classData.content.filter((item) => allowed.has(item.id)) : classData.content);
     } catch (err) { console.error("Failed to fetch classes:", err); }
-  }, []);
+  }, [subjectId]);
 
   // Helper to format date for datetime-local input
   const formatDateTimeForInput = (dateTimeString: string | undefined) => {
@@ -109,9 +117,8 @@ const ExamModal: React.FC<ExamModalProps> = ({
         setDurationMinutes(editingExam.durationMinutes);
         setTime(formatDateTimeForInput(editingExam.time));
         setTotalMarks(editingExam.totalMarks ?? 10);
-        setIsPublished(editingExam.isPublished ?? false);
         setSelectedGradeId(editingExam.grade?.id);
-        setSelectedClassId(editingExam.classId ?? undefined);
+        setSelectedClassId(editingExam.classId ?? "all");
         setSelectedQuestionIds(new Set(editingExam.questions.map((q) => q.id)));
       } else {
         setTitle("");
@@ -119,9 +126,8 @@ const ExamModal: React.FC<ExamModalProps> = ({
         setDurationMinutes(45);
         setTime("");
         setTotalMarks(10);
-        setIsPublished(false);
         setSelectedGradeId(undefined);
-        setSelectedClassId(undefined);
+        setSelectedClassId("all");
         setSelectedQuestionIds(new Set());
       }
       setSearchKeyword("");
@@ -175,12 +181,23 @@ const ExamModal: React.FC<ExamModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !selectedClassId || durationMinutes <= 0 || totalMarks < 0) {
+    const isPublished = publishRef.current;
+    if (isPublished && selectedQuestionIds.size === 0) {
+      void message.warning("Đề chưa có câu hỏi. Hãy chọn câu hỏi trước khi công bố, hoặc lưu nháp.");
+      return;
+    }
+    if (!title.trim() || !selectedClassId || !selectedGradeId || durationMinutes <= 0 || totalMarks < 0) {
       void message.warning(
-        "Vui lòng nhập đầy đủ thông tin (Tiêu đề, Thời gian > 0, Điểm >= 0)."
+        "Vui lòng nhập tiêu đề, chọn đối tượng và khối lớp, nhập thời lượng > 0 và điểm >= 0."
       );
       return;
     }
+    const end = getExamEnd(time, durationMinutes);
+    if (isPublished && end && end < new Date() && !(await modal.confirm({
+      title: "Giờ làm bài đã qua",
+      content: `Với giờ mở này, đề đã đóng lúc ${formatMoment(end)} và học sinh không vào làm được. Để trống ô giờ mở nếu muốn học sinh làm bất cứ lúc nào.`,
+      okText: "Vẫn lưu", cancelText: "Sửa lại giờ",
+    }))) return;
     setIsSaving(true);
 
     const dataToSave: SaveExamRequest = {
@@ -193,12 +210,14 @@ const ExamModal: React.FC<ExamModalProps> = ({
       subjectId: subjectId,
       questionIds: Array.from(selectedQuestionIds),
       gradeId: selectedGradeId,
-      classId: selectedClassId,
+      classId: selectedClassId === "all" ? undefined : selectedClassId,
       isPublished: isPublished,
     };
 
     try {
       await onSave(dataToSave);
+    } catch {
+      // Trang cha đã báo lỗi; giữ form mở để sửa.
     } finally {
       setIsSaving(false);
     }
@@ -206,6 +225,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
 
   if (!isOpen) return null;
 
+  const examEnd = getExamEnd(time, durationMinutes);
   const modalQuestions = questionsPage?.content || [];
 
   return (
@@ -218,11 +238,13 @@ const ExamModal: React.FC<ExamModalProps> = ({
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b pb-3 mb-4">
           <h3 className="text-xl font-bold text-slate-800">
-            {editingExam ? "Cập nhật bài thi" : "Tạo bài thi mới"}
+            {editingExam ? "Cập nhật đề kiểm tra" : "Tạo đề kiểm tra"}
           </h3>
           <button
+            type="button"
+            aria-label="Đóng"
             onClick={onClose}
-            className="text-slate-500 hover:text-slate-800"
+            className="-m-2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -249,7 +271,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
           <div className="min-w-0 flex flex-col space-y-4 overflow-visible pr-1 lg:overflow-y-auto lg:pr-3">
             <Input
               id="examTitle"
-              label="Tiêu đề bài thi"
+              label="Tên đề kiểm tra"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
@@ -260,26 +282,29 @@ const ExamModal: React.FC<ExamModalProps> = ({
               label="Mô tả (tùy chọn)"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Mô tả ngắn về bài thi"
+              placeholder="Mô tả ngắn về đề kiểm tra"
             />
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Lớp nhận đề <span className="text-red-500">*</span></label>
+              <label className="mb-2 block text-sm font-medium text-slate-700">Đối tượng làm đề <span className="text-red-500">*</span></label>
               <Select
                 size="large"
                 className="w-full"
                 showSearch
                 optionFilterProp="label"
-                placeholder="Chọn lớp được giao đề"
+                placeholder="Chọn tất cả học sinh hoặc một lớp"
                 value={selectedClassId}
                 onChange={(classId) => {
                   setSelectedClassId(classId);
                   const selected = classes.find((item) => item.id === classId);
                   if (selected) setSelectedGradeId(selected.gradeId);
                 }}
-                options={classes.map((item) => ({ value: item.id, label: `${item.code} — ${item.name}` }))}
+                options={[
+                  { value: "all", label: "Tất cả học sinh (kể cả chưa có lớp)" },
+                  ...classes.map((item) => ({ value: item.id, label: `${item.code} — ${item.name}` })),
+                ]}
               />
-              <p className="mt-1 text-xs text-slate-500">Chỉ học sinh thuộc lớp này mới nhìn thấy và làm được đề.</p>
+              <p className="mt-1 text-xs text-slate-500">Mặc định mọi học sinh đã đăng nhập có thể làm đề sau khi công bố. Chọn một lớp nếu muốn giao riêng.</p>
             </div>
 
             <div>
@@ -287,7 +312,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
                 Khối lớp
               </label>
               {grades.length > 0 ? (
-                <div className="flex items-center space-x-3 overflow-x-auto pb-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {grades.map((grade) => {
                     const isSelected = selectedGradeId === grade.id;
                     return (
@@ -311,8 +336,8 @@ const ExamModal: React.FC<ExamModalProps> = ({
                 </div>
               ) : (
                 <p className="text-sm text-slate-500 bg-slate-100 p-3 rounded-md">
-                  Không có khối lớp nào. Vui lòng tạo khối lớp ở trang "Quản lý
-                  lớp" trước.
+                  Không có khối lớp nào. Vui lòng tạo khối lớp ở trang "Khối lớp"
+                  trước.
                 </p>
               )}
             </div>
@@ -325,6 +350,7 @@ const ExamModal: React.FC<ExamModalProps> = ({
                 value={String(durationMinutes)}
                 onChange={(e) => setDurationMinutes(Number(e.target.value))}
                 required
+                min="1"
               />
               <Input
                 id="examTotalMarks"
@@ -340,48 +366,17 @@ const ExamModal: React.FC<ExamModalProps> = ({
 
             <Input
               id="examTime"
-              label="Thời gian diễn ra (tùy chọn)"
+              label="Giờ mở đề (tùy chọn)"
               type="datetime-local"
               value={time}
               onChange={(e) => setTime(e.target.value)}
             />
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-2">
-                Trạng thái
-              </label>
-              <div className="flex items-center space-x-4">
-                <button
-                  type="button"
-                  onClick={() => setIsPublished(!isPublished)}
-                  className={`${
-                    isPublished ? "bg-sky-600" : "bg-slate-200"
-                  } relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2`}
-                  role="switch"
-                  aria-checked={isPublished}
-                >
-                  <span
-                    className={`${
-                      isPublished ? "translate-x-5" : "translate-x-0"
-                    } pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out`}
-                  />
-                </button>
-                <span
-                  className={`text-sm font-medium ${
-                    isPublished ? "text-sky-700" : "text-slate-600"
-                  }`}
-                >
-                  {isPublished ? "Đã xuất bản" : "Bản nháp"}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Khi xuất bản, học sinh có thể thấy và làm bài thi này.
-              </p>
-            </div>
+            {examEnd ? <Alert showIcon type={examEnd < new Date() ? "error" : "warning"} message={examEnd < new Date() ? `Đề đã đóng lúc ${formatMoment(examEnd)}. Học sinh không vào làm được.` : `Đề tự đóng lúc ${formatMoment(examEnd)}. Sau giờ này học sinh không vào làm được nữa.`} />
+              : <p className="text-sm text-slate-600">Để trống thì học sinh làm được bất cứ lúc nào sau khi công bố.</p>}
           </div>
 
           {/* Right Column: Question Selection */}
-          <div className="min-h-[24rem] min-w-0 flex flex-col overflow-hidden lg:min-h-0 lg:border-l lg:border-slate-200 lg:pl-6">
+          <div className="min-h-[28rem] min-w-0 flex flex-col overflow-hidden lg:min-h-0 lg:border-l lg:border-slate-200 lg:pl-6">
             <h4 className="font-bold text-slate-800 mb-2">Chọn câu hỏi</h4>
             <Input
               id="questionSearch"
@@ -476,9 +471,11 @@ const ExamModal: React.FC<ExamModalProps> = ({
           >
             Hủy
           </Button>
-          <Button type="submit" form="exam-modal-form" disabled={isSaving}>
-            {isSaving ? "Đang lưu..." : "Lưu bài thi"}
-          </Button>
+          {/* Nút đầu tiên là nút mặc định khi nhấn Enter nên phải là nút an toàn. */}
+          {wasPublished ? <Button type="submit" form="exam-modal-form" disabled={isSaving} onClick={() => { publishRef.current = true; }}>{isSaving ? "Đang lưu..." : "Lưu thay đổi"}</Button> : <>
+            <Button type="submit" variant="light" form="exam-modal-form" disabled={isSaving} onClick={() => { publishRef.current = false; }}>Lưu nháp</Button>
+            <Button type="submit" form="exam-modal-form" disabled={isSaving} onClick={() => { publishRef.current = true; }}>{isSaving ? "Đang lưu..." : "Công bố cho học sinh"}</Button>
+          </>}
         </div>
       </div>
     </div>

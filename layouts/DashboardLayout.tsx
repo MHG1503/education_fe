@@ -93,7 +93,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
     // Check for specific nested routes first
     if (pathSegments[0] === "exams" && pathSegments[1] === "create") {
-      return pageTitles["exams/create"] || "Kỳ thi & lịch thi";
+      return pageTitles["exams/create"] || "Tạo đề kiểm tra";
     }
 
     const primaryPath = pathSegments[0] || "index";
@@ -102,10 +102,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       return pageTitles["quiz"] || "Làm bài kiểm tra";
     }
     if (primaryPath === "exams" && pathSegments[1]) {
-      return pageTitles["exams"] || "Kho câu hỏi";
+      return pageTitles["exams"] || "Ngân hàng câu hỏi";
     }
 
-    return pageTitles[primaryPath] || pageTitles["index"] || "Dashboard";
+    return pageTitles[primaryPath] || pageTitles["index"] || "Trang chủ";
   };
 
   const title = getTitle(location.pathname);
@@ -120,9 +120,9 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       {isSidebarOpen && (
         <button aria-label="Đóng menu" className="fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm lg:hidden" onClick={() => setIsSidebarOpen(false)} />
       )}
-      <aside className={`dashboard-sidebar fixed inset-y-0 left-0 z-40 flex w-72 flex-col overflow-y-auto bg-gradient-to-b from-[#12325b] via-[#174a78] to-[#0e2b4b] text-white shadow-2xl transition-transform duration-300 lg:static lg:w-64 lg:translate-x-0 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}>
+      <aside className={`dashboard-sidebar fixed inset-y-0 left-0 z-40 flex w-72 flex-col overflow-y-auto bg-gradient-to-b from-[#12325b] via-[#174a78] to-[#0e2b4b] text-white shadow-2xl transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:translate-x-0 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-20 items-center justify-between border-b border-slate-700 px-5 lg:justify-center">
-          <Link to={basePath} className="flex items-center">
+          <Link to={basePath} className="flex items-center text-blue-600!">
             <BrandMark className="h-9 w-9 rounded-xl" />
             <span className="ml-3 text-xl font-black tracking-wide">LEARNOVA</span>
           </Link>
@@ -140,7 +140,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             const isActive = links.some((link) => location.pathname.startsWith(link.to));
             const isOpen = openGroups[group] ?? isActive;
             return <div key={group} className="pt-1">
-              <button type="button" onClick={() => setOpenGroups((current) => ({ ...current, [group]: !isOpen }))} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-bold uppercase tracking-wider transition-all duration-200 ${isActive ? "bg-white/10 text-white" : "text-sky-100/75 hover:bg-white/5 hover:text-white"}`} aria-expanded={isOpen}>
+              <button type="button" onClick={() => setOpenGroups((current) => ({ ...current, [group]: !isOpen }))} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-bold tracking-wide text-white transition-all duration-200 ${isActive ? "bg-white/10" : "hover:bg-white/5"}`} aria-expanded={isOpen}>
                 <span>{group}</span>
                 <svg className={`h-4 w-4 shrink-0 transition-transform duration-300 ease-out ${isOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="m6 9 6 6 6-6" /></svg>
               </button>
@@ -173,7 +173,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             {basePath.includes("teacher") && <div className="hidden text-right xl:block"><p className="text-sm font-bold text-slate-700">Không gian quản trị LEARNOVA</p><p className="text-xs text-slate-500">Năm học 2026–2027 · Học kỳ I</p></div>}
             <Link
               to={profileLink.to}
-              className="flex items-center space-x-2 text-slate-600 hover:text-sky-600"
+              className="flex items-center space-x-2 text-blue-600! hover:text-blue-500!"
             >
               <span className="hidden text-sm md:block">Xin chào, <strong>{user?.username}</strong></span>
               <span
@@ -184,6 +184,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               </span>
             </Link>
             <button
+              type="button"
+              aria-label="Đăng xuất"
               onClick={handleLogout}
               className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
             >

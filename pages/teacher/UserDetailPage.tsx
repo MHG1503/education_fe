@@ -1,14 +1,19 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import Card from "../../components/Card";
+import Avatar from "../../components/Avatar";
 import Button from "../../components/Button";
 import apiService from "../../services/api";
+import { formatScore, matchesScoreFilter } from "../../services/examResult";
 import type { UserProfile, ExamResult, PagedResponse } from "../../types";
 import ResultDetailModal from "../../components/modals/ResultDetailModal";
-import { Input, Pagination, Select } from "antd";
+import { Alert, Empty, Input, Pagination, Select, Skeleton } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 
 const PAGE_SIZE = 10;
+
+const scoreTone = (score: number | null) =>
+  score == null ? "bg-slate-100 text-slate-700" : score >= 5 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800";
 
 const roleLabels: Record<string, string> = {
   ADMIN: "Quản trị viên",
@@ -28,6 +33,8 @@ const UserDetailPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedResult, setSelectedResult] = useState<ExamResult | null>(null);
   const [keyword, setKeyword] = useState("");
+  const [subject, setSubject] = useState("all");
+  const subjectNames = Array.from(new Set((resultsPage?.content ?? []).map((result) => result.exam.subjectName).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b, "vi"));
   const [scoreFilter, setScoreFilter] = useState<"all" | "pass" | "fail">("all");
 
   const fetchUser = useCallback(async () => {
@@ -76,16 +83,15 @@ const UserDetailPage: React.FC = () => {
   }, [fetchUser]);
 
   useEffect(() => { fetchResults(); }, [fetchResults]);
-  useEffect(() => { setCurrentPage(1); }, [keyword, scoreFilter]);
+  useEffect(() => { setCurrentPage(1); }, [keyword, scoreFilter, subject]);
 
   const filteredResults = useMemo(() => {
     const normalized = keyword.trim().toLocaleLowerCase("vi");
     return (resultsPage?.content || []).filter((result) => {
       const matchesKeyword = !normalized || `${result.exam.title} ${result.exam.subjectName || ""}`.toLocaleLowerCase("vi").includes(normalized);
-      const matchesScore = scoreFilter === "all" || (scoreFilter === "pass" ? result.score >= 5 : result.score < 5);
-      return matchesKeyword && matchesScore;
-    });
-  }, [keyword, resultsPage, scoreFilter]);
+      return matchesKeyword && (subject === "all" || result.exam.subjectName === subject) && matchesScoreFilter(result, scoreFilter);
+    }).sort((a, b) => (b.finishedAt || "").localeCompare(a.finishedAt || ""));
+  }, [keyword, resultsPage, scoreFilter, subject]);
   const visibleResults = filteredResults.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const handlePageChange = (newPage: number) => {
@@ -108,18 +114,20 @@ const UserDetailPage: React.FC = () => {
   const renderResults = () => {
     if (isLoading)
       return (
-        <p className="text-center text-slate-500 py-8">Đang tải kết quả...</p>
+        <Skeleton active paragraph={{ rows: 5 }} />
       );
     if (!resultsPage || resultsPage.content.length === 0) {
       return (
-        <p className="text-center text-slate-500 py-8">
-          Người dùng này chưa hoàn thành bài thi nào.
-        </p>
+        <Empty className="py-6" description="Người dùng này chưa hoàn thành bài thi nào." />
       );
     }
-    if (!filteredResults.length) return <p className="py-8 text-center text-slate-500">Không tìm thấy kết quả phù hợp với bộ lọc.</p>;
+    if (!filteredResults.length) return <Empty className="py-6" description="Không tìm thấy kết quả phù hợp với bộ lọc." />;
     return (
-      <div className="responsive-table-shell">
+      <>
+      <div className="grid gap-3 md:hidden">
+        {visibleResults.map((result) => <article key={result.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex items-start justify-between gap-3"><p className="min-w-0 font-semibold text-slate-900">{result.exam.title}</p><span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${scoreTone(result.score)}`}>{formatScore(result.score)}</span></div><div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3"><span className="text-xs text-slate-500">{formatDate(result.finishedAt)}</span><Button variant="light" size="sm" onClick={() => setSelectedResult(result)}>Xem chi tiết</Button></div></article>)}
+      </div>
+      <div className="responsive-table-shell hidden md:block">
         <table className="responsive-table w-full divide-y divide-slate-200">
           <thead className="bg-slate-50">
             <tr>
@@ -149,14 +157,14 @@ const UserDetailPage: React.FC = () => {
           <tbody className="bg-white divide-y divide-slate-200">
             {visibleResults.map((result) => (
               <tr key={result.id}>
-                <td className="px-6 py-4 whitespace-nowrap">
+                <td className="px-6 py-4">
                   <div className="text-sm font-medium text-slate-900">
                     {result.exam.title}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                    {result.score} / 10
+                  <span className={`px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full ${scoreTone(result.score)}`}>
+                    {formatScore(result.score)}{result.score != null && " / 10"}
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
@@ -176,6 +184,7 @@ const UserDetailPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+      </>
     );
   };
 
@@ -187,34 +196,23 @@ const UserDetailPage: React.FC = () => {
   if (error && !user)
     return (
       <Card>
-        <p className="text-red-500">Lỗi: {error}</p>
+        <Alert showIcon type="error" message="Không mở được hồ sơ" description={error} />
       </Card>
     );
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6">
         <nav className="text-sm text-slate-500">
           <Link to="/teacher/users" className="hover:underline">
-            Quản lý Người dùng
+            Quản lý người dùng
           </Link>{" "}
-          &gt; <span>{user?.username || "Chi tiết"}</span>
+          &gt; <span>{user?.fullname || user?.username || "Chi tiết"}</span>
         </nav>
         {user ? (
           <Card>
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-              <img
-                className="h-20 w-20 rounded-full"
-                src={
-                  user.image ||
-                  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                    user.fullname || user.username
-                  )}&background=${
-                    user.role === "ADMIN" ? "4338ca" : "0284c7"
-                  }&color=fff&size=128`
-                }
-                alt="Avatar"
-              />
+              <Avatar name={user.fullname || user.username} image={user.image} role={user.role} className="h-20 w-20 rounded-full text-3xl" />
               <div className="min-w-0">
                 <h2 className="text-2xl font-bold text-slate-800">
                   {user.fullname || user.username}
@@ -228,16 +226,17 @@ const UserDetailPage: React.FC = () => {
           </Card>
         ) : (
           <Card>
-            <p>Đang tải thông tin người dùng...</p>
+            <Skeleton active avatar paragraph={{ rows: 2 }} />
           </Card>
         )}
         <Card>
           <h3 className="text-xl font-bold text-slate-800 mb-4">
             Lịch sử làm bài
           </h3>
-          <div className="mb-5 grid gap-3 rounded-2xl bg-slate-50 p-3 sm:grid-cols-[minmax(220px,1fr)_190px]">
+          <div className="mb-5 grid gap-3 rounded-2xl bg-slate-50 p-3 md:grid-cols-[minmax(200px,1fr)_190px_190px]">
             <Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Tìm bài thi hoặc môn học..." value={keyword} onChange={(event) => setKeyword(event.target.value)} />
-            <Select size="large" value={scoreFilter} onChange={setScoreFilter} options={[{ value: "all", label: "Tất cả kết quả" }, { value: "pass", label: "Đạt từ 5 điểm" }, { value: "fail", label: "Dưới 5 điểm" }]} />
+            <Select size="large" aria-label="Lọc theo môn học" value={subject} onChange={setSubject} options={[{ value: "all", label: "Tất cả môn học" }, ...subjectNames.map((name) => ({ value: name, label: name }))]} />
+            <Select size="large" aria-label="Lọc theo mức điểm" value={scoreFilter} onChange={setScoreFilter} options={[{ value: "all", label: "Tất cả kết quả" }, { value: "pass", label: "Đạt từ 5 điểm" }, { value: "fail", label: "Dưới 5 điểm" }]} />
           </div>
           {error && (
             <p className="text-center text-red-500 py-8">Lỗi: {error}</p>

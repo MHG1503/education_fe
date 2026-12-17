@@ -26,11 +26,14 @@ const QuizPalette: React.FC<QuizPaletteProps> = ({
         {questions.map((q, index) => (
           <button
             key={q.id}
+            type="button"
+            aria-label={`Câu ${index + 1}, ${userAnswers[q.id]?.length ? "đã trả lời" : "chưa trả lời"}`}
+            aria-current={index === currentQuestionIndex ? "step" : undefined}
             onClick={() => onQuestionSelect(index)}
-            className={`flex items-center justify-center w-10 h-10 rounded font-medium border-2 transition ${
+            className={`flex items-center justify-center h-10 w-full max-w-12 rounded-lg font-semibold border-2 transition ${
               index === currentQuestionIndex
                 ? "bg-sky-600 text-white border-sky-600"
-                : userAnswers[q.id]
+                : userAnswers[q.id]?.length
                 ? "bg-green-200 text-green-800 border-green-300"
                 : "bg-white hover:bg-slate-100 border-slate-300"
             }`}

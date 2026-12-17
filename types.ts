@@ -128,6 +128,7 @@ export interface SchoolClass {
   gradeName: string;
   homeroomTeacherId: number;
   homeroomTeacherName: string;
+  studentCount?: number;
 }
 
 export interface SaveSchoolClassRequest {
@@ -163,6 +164,7 @@ export interface Student {
   classId: number | null;
   classCode: string | null;
   className: string | null;
+  userId?: number | null;
 }
 
 export interface SaveStudentRequest {
@@ -195,6 +197,7 @@ export interface Option {
   content: string;
   isCorrect: boolean;
   explanation?: string;
+  imageUrl?: string | null;
 }
 
 export interface SaveOptionRequest {
@@ -207,7 +210,7 @@ export interface SaveOptionRequest {
 export interface Question {
   id: number;
   content: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
   type: QuestionType;
   subjectId: number;
   subjectName: string;
@@ -217,9 +220,24 @@ export interface Question {
   createdBy?: string | null;
 }
 
+/** Một câu đọc được từ file ở bước xem trước; ảnh là data URI vì chưa được lưu. */
+export interface ImportQuestionRow {
+  index: number;
+  row: number;
+  content: string | null;
+  imageUrl: string | null;
+  mark: number;
+  level: string;
+  options: Option[];
+  errors: string[];
+  warnings: string[];
+  duplicate: boolean;
+}
+
 export interface SaveQuestionRequest {
   id?: number | null;
   content: string;
+  imageUrl?: string | null;
   subjectId: number;
   options: Option[];
   level?: string;
@@ -333,9 +351,10 @@ export interface ExamResult {
   user: User;
   studentCode?: string | null;
   exam: ExamSummary;
-  score: number;
+  score: number | null; // null khi bài đang chờ chấm
   startedAt: string | null;
   finishedAt: string | null;
+  submissionStatus?: SubmissionReceipt["status"];
 }
 
 export interface AnswerDetail {

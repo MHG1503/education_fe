@@ -2,12 +2,16 @@ import React, { useState, useEffect, useMemo } from "react";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
 import apiService from "../../services/api";
+import { formatScore, isGraded, matchesScoreFilter } from "../../services/examResult";
 import type { ExamResult, PagedResponse } from "../../types";
 import ResultDetailModal from "../../components/modals/ResultDetailModal";
-import { Input, Pagination, Select } from "antd";
+import { Empty, Input, Pagination, Select, Skeleton } from "antd";
 import { CalendarOutlined, CheckCircleOutlined, HistoryOutlined, SearchOutlined, TrophyOutlined } from "@ant-design/icons";
 
 const PAGE_SIZE = 10;
+
+const scoreTone = (score: number | null) =>
+  score == null ? "bg-slate-100 text-slate-700" : score >= 8 ? "bg-emerald-100 text-emerald-800" : score >= 5 ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800";
 
 const HistoryPage: React.FC = () => {
   const [resultsPage, setResultsPage] =
@@ -16,6 +20,8 @@ const HistoryPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [keyword, setKeyword] = useState("");
+  const [subject, setSubject] = useState("all");
+  const subjectNames = Array.from(new Set((resultsPage?.content ?? []).map((result) => result.exam.subjectName).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b, "vi"));
   const [scoreFilter, setScoreFilter] = useState<"all" | "pass" | "fail" | "excellent">("all");
 
   const [selectedResult, setSelectedResult] = useState<ExamResult | null>(null);
@@ -41,16 +47,17 @@ const HistoryPage: React.FC = () => {
     fetchHistory();
   }, []);
 
-  useEffect(() => { setCurrentPage(1); }, [keyword, scoreFilter]);
+  useEffect(() => { setCurrentPage(1); }, [keyword, scoreFilter, subject]);
 
   const filteredResults = useMemo(() => {
     const normalized = keyword.trim().toLocaleLowerCase("vi");
     return (resultsPage?.content || []).filter((result) => {
       const matchesKeyword = !normalized || `${result.exam.title} ${result.exam.description || ""} ${result.exam.subjectName || ""}`.toLocaleLowerCase("vi").includes(normalized);
-      const matchesScore = scoreFilter === "all" || (scoreFilter === "pass" && result.score >= 5) || (scoreFilter === "fail" && result.score < 5) || (scoreFilter === "excellent" && result.score >= 8);
-      return matchesKeyword && matchesScore;
-    });
-  }, [keyword, resultsPage, scoreFilter]);
+      return matchesKeyword && (subject === "all" || result.exam.subjectName === subject) && matchesScoreFilter(result, scoreFilter);
+    }).sort((a, b) => (b.finishedAt || "").localeCompare(a.finishedAt || ""));
+  }, [keyword, resultsPage, scoreFilter, subject]);
+  const gradedResults = (resultsPage?.content || []).filter(isGraded);
+  const highestScore = Math.max(0, ...gradedResults.map((item) => item.score));
   const visibleResults = filteredResults.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const handlePageChange = (newPage: number) => {
@@ -73,7 +80,7 @@ const HistoryPage: React.FC = () => {
   const renderContent = () => {
     if (isLoading) {
       return (
-        <p className="text-center text-slate-500 py-8">Đang tải lịch sử...</p>
+        <Skeleton active paragraph={{ rows: 6 }} />
       );
     }
     if (error) {
@@ -81,18 +88,16 @@ const HistoryPage: React.FC = () => {
     }
     if (!resultsPage || resultsPage.content.length === 0) {
       return (
-        <p className="text-center text-slate-500 py-8">
-          Bạn chưa hoàn thành bài kiểm tra nào.
-        </p>
+        <Empty className="py-6" description="Bạn chưa hoàn thành bài kiểm tra nào." />
       );
     }
     if (filteredResults.length === 0) {
-      return <p className="py-8 text-center text-slate-500">Không tìm thấy kết quả phù hợp với bộ lọc.</p>;
+      return <Empty className="py-6" description="Không tìm thấy kết quả phù hợp với bộ lọc." />;
     }
     return (
       <>
       <div className="grid gap-3 md:hidden">
-        {visibleResults.map((result) => <article key={result.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-xs font-bold text-blue-600">{result.exam.subjectName || "Môn học"}</span><h4 className="mt-1 font-black text-slate-900">{result.exam.title}</h4></div><strong className={`shrink-0 rounded-xl px-3 py-2 text-lg ${result.score >= 8 ? "bg-emerald-100 text-emerald-700" : result.score >= 5 ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-700"}`}>{result.score}</strong></div><div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><span className="text-xs text-slate-500"><CalendarOutlined /> {formatDate(result.finishedAt)}</span><Button variant="light" size="sm" onClick={() => setSelectedResult(result)}>Xem chi tiết</Button></div></article>)}
+        {visibleResults.map((result) => <article key={result.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-xs font-bold text-blue-600">{result.exam.subjectName || "Môn học"}</span><h4 className="mt-1 font-black text-slate-900">{result.exam.title}</h4></div><strong className={`shrink-0 rounded-xl px-3 py-2 text-lg ${scoreTone(result.score)}`}>{formatScore(result.score)}</strong></div><div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><span className="text-xs text-slate-500"><CalendarOutlined /> {formatDate(result.finishedAt)}</span><Button variant="light" size="sm" onClick={() => setSelectedResult(result)}>Xem chi tiết</Button></div></article>)}
       </div>
       <div className="responsive-table-shell hidden md:block">
         <table className="responsive-table w-full divide-y divide-slate-200">
@@ -124,17 +129,17 @@ const HistoryPage: React.FC = () => {
           <tbody className="bg-white divide-y divide-slate-200">
             {visibleResults.map((result) => (
               <tr key={result.id}>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm font-medium text-slate-900">
+                <td className="px-6 py-4">
+                  <div className="text-sm font-semibold text-slate-900">
                     {result.exam.title}
                   </div>
-                  <div className="text-sm text-slate-500">
+                  <div className="line-clamp-2 text-sm text-slate-500">
                     {result.exam.description}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold leading-5 ${result.score >= 8 ? "bg-emerald-100 text-emerald-800" : result.score >= 5 ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>
-                    {result.score} / 10
+                  <span className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold leading-5 ${scoreTone(result.score)}`}>
+                    {formatScore(result.score)}{result.score != null && " / 10"}
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
@@ -165,14 +170,15 @@ const HistoryPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-6">
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-700 via-violet-600 to-fuchsia-600 p-7 text-white shadow-[0_24px_60px_rgb(109_40_217/.2)] sm:p-9"><div className="absolute -right-12 -top-14 text-[12rem] text-white/5"><HistoryOutlined /></div><div className="relative"><span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-[.18em]"><CheckCircleOutlined /> Kết quả đã lưu</span><h2 className="mt-4 text-3xl font-black sm:text-4xl">Nhìn lại để tiến bộ nhanh hơn</h2><p className="mt-3 max-w-2xl leading-7 text-indigo-100">Tìm bài đã làm, xem điểm và mở chi tiết từng câu để biết phần kiến thức cần củng cố.</p></div></section>
-      <section className="grid gap-3 sm:grid-cols-3"><div className="student-stat student-stat--blue"><span><HistoryOutlined /></span><div><p>Tổng bài đã làm</p><strong>{resultsPage?.content.length || 0}</strong><small>kết quả đã lưu</small></div></div><div className="student-stat student-stat--emerald"><span><TrophyOutlined /></span><div><p>Điểm cao nhất</p><strong>{resultsPage?.content.length ? Math.max(...resultsPage.content.map((item) => item.score)).toFixed(1) : "0.0"}</strong><small>trên thang điểm 10</small></div></div><div className="student-stat student-stat--violet"><span><CheckCircleOutlined /></span><div><p>Bài đạt yêu cầu</p><strong>{resultsPage?.content.filter((item) => item.score >= 5).length || 0}</strong><small>đạt từ 5 điểm</small></div></div></section>
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-700 via-violet-600 to-fuchsia-600 p-7 text-white shadow-[0_24px_60px_rgb(109_40_217/.2)] sm:p-9"><div className="pointer-events-none absolute -right-12 -top-14 text-[12rem] text-white/5"><HistoryOutlined /></div><div className="relative"><span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-[.18em]"><CheckCircleOutlined /> Kết quả đã lưu</span><h2 className="mt-4 text-3xl font-black sm:text-4xl">Nhìn lại để tiến bộ nhanh hơn</h2><p className="mt-3 max-w-2xl leading-7 text-indigo-100">Tìm bài đã làm, xem điểm và mở chi tiết từng câu để biết phần kiến thức cần củng cố.</p></div></section>
+      <section className="grid gap-3 sm:grid-cols-3"><div className="student-stat student-stat--blue"><span><HistoryOutlined /></span><div><p>Tổng bài đã làm</p><strong>{resultsPage?.content.length || 0}</strong><small>kết quả đã lưu</small></div></div><div className="student-stat student-stat--emerald"><span><TrophyOutlined /></span><div><p>Điểm cao nhất</p><strong>{highestScore.toFixed(1)}</strong><small>trên thang điểm 10</small></div></div><div className="student-stat student-stat--violet"><span><CheckCircleOutlined /></span><div><p>Bài đạt yêu cầu</p><strong>{gradedResults.filter((item) => item.score >= 5).length}</strong><small>đạt từ 5 điểm</small></div></div></section>
       <Card>
         <h3 className="mb-1 text-xl font-bold text-slate-800">Tra cứu kết quả</h3>
         <p className="mb-4 text-sm text-slate-500">Tìm và lọc theo tên bài, môn học hoặc mức điểm.</p>
-        <div className="mb-5 grid gap-3 rounded-2xl bg-slate-50 p-3 sm:grid-cols-[minmax(220px,1fr)_210px]">
+        <div className="mb-5 grid gap-3 rounded-2xl bg-slate-50 p-3 md:grid-cols-[minmax(200px,1fr)_190px_190px]">
           <Input allowClear size="large" prefix={<SearchOutlined />} placeholder="Tìm tên bài thi, môn học..." value={keyword} onChange={(event) => setKeyword(event.target.value)} />
-          <Select size="large" value={scoreFilter} onChange={setScoreFilter} options={[{ value: "all", label: "Tất cả kết quả" }, { value: "excellent", label: "Tốt từ 8 điểm" }, { value: "pass", label: "Đạt từ 5 điểm" }, { value: "fail", label: "Chưa đạt dưới 5" }]} />
+          <Select size="large" aria-label="Lọc theo môn học" value={subject} onChange={setSubject} options={[{ value: "all", label: "Tất cả môn học" }, ...subjectNames.map((name) => ({ value: name, label: name }))]} />
+            <Select size="large" aria-label="Lọc theo mức điểm" value={scoreFilter} onChange={setScoreFilter} options={[{ value: "all", label: "Tất cả kết quả" }, { value: "excellent", label: "Tốt từ 8 điểm" }, { value: "pass", label: "Đạt từ 5 điểm" }, { value: "fail", label: "Chưa đạt dưới 5" }]} />
         </div>
         {renderContent()}
         {renderPagination()}

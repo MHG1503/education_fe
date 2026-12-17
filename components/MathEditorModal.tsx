@@ -10,6 +10,7 @@ interface MathEditorModalProps {
   onClose: () => void;
   onInsert: (latex: string, displayMode: "inline" | "block") => void;
   insertLabel?: string;
+  defaultTab?: FormulaSubject;
 }
 
 const MathEditorModal: React.FC<MathEditorModalProps> = ({
@@ -17,10 +18,11 @@ const MathEditorModal: React.FC<MathEditorModalProps> = ({
   onClose,
   onInsert,
   insertLabel = "Chèn vào nội dung",
+  defaultTab = "math",
 }) => {
   const [latex, setLatex] = useState("");
   const [displayMode, setDisplayMode] = useState<"inline" | "block">("inline");
-  const [activeTab, setActiveTab] = useState<FormulaSubject>("math");
+  const [activeTab, setActiveTab] = useState<FormulaSubject>(defaultTab);
   const [search, setSearch] = useState("");
   const mathEditorRef = useRef<MathEditorRef>(null);
 
@@ -29,8 +31,9 @@ const MathEditorModal: React.FC<MathEditorModalProps> = ({
       setLatex("");
       setDisplayMode("inline");
       setSearch("");
+      setActiveTab(defaultTab);
     }
-  }, [isOpen]);
+  }, [isOpen, defaultTab]);
 
   const handleInsertClick = () => {
     if (latex.trim()) {
@@ -63,8 +66,10 @@ const MathEditorModal: React.FC<MathEditorModalProps> = ({
         <div className="flex shrink-0 items-start justify-between gap-3 border-b pb-3 mb-4">
           <div><h3 className="text-xl font-bold text-slate-800">Tạo công thức</h3><p className="mt-1 text-sm text-slate-500">Chọn một mẫu bên dưới rồi điền số hoặc ký hiệu vào ô trống.</p></div>
           <button
+            type="button"
+            aria-label="Đóng"
             onClick={onClose}
-            className="text-slate-500 hover:text-slate-800"
+            className="-m-2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -118,7 +123,7 @@ const MathEditorModal: React.FC<MathEditorModalProps> = ({
                 allowClear
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                prefix={<SearchOutlined className="text-slate-400" />}
+                prefix={<SearchOutlined className="text-slate-400!" />}
                 placeholder="Tìm phân số, vận tốc, ion..."
                 className="sm:max-w-xs"
               />

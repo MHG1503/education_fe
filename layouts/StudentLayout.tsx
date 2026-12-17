@@ -61,7 +61,7 @@ const StudentLayout: React.FC = () => {
       profileLink={studentProfileLink}
       pageTitles={studentPageTitles}
       contextBadge={student ? {
-        label: student.className ? "Lớp hiện tại" : "Đang chờ xếp lớp",
+        label: student.className ? "Lớp hiện tại" : "Học tự do",
         value: student.className ? `${student.classCode || ""} · ${student.className}` : `Mã HS: ${student.code}`,
         pending: !student.className,
       } : undefined}

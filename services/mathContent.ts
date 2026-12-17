@@ -22,13 +22,18 @@ const renderTextFormulas = (text: string) => {
       output += escapeHtml(match[0]);
     }
     cursor = index + match[0].length;
+    // Công thức một dòng riêng đã tự xuống dòng, bỏ bớt một dấu xuống dòng liền sau.
+    if (display && text[cursor] === "\n") cursor += 1;
   }
   return output + escapeHtml(text.slice(cursor));
 };
 
+// Dấu "<" trong "$a<b$" không phải thẻ HTML; nếu để nguyên, trình lọc sẽ nuốt mất phần chữ phía sau.
+const notATag = /<(?!\/?[a-z][a-z0-9]*(?:\s+[\w-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))*\s*\/?>|!--)/gi;
+
 export const renderMathContent = (content: string) => {
   const template = document.createElement("template");
-  template.innerHTML = DOMPurify.sanitize(content || "");
+  template.innerHTML = DOMPurify.sanitize((content || "").replace(notATag, "&lt;"));
   const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
   const textNodes: Text[] = [];
   while (walker.nextNode()) textNodes.push(walker.currentNode as Text);

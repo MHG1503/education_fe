@@ -1,4 +1,5 @@
 interface MathJaxObject {
+  options?: Record<string, unknown>;
   typesetPromise?: (elements?: HTMLElement[]) => Promise<void>;
   typesetClear?: (elements?: HTMLElement[]) => void;
   startup?: {

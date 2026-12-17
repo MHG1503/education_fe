@@ -1,6 +1,7 @@
 import React, { memo } from "react";
 import type { Question, Option as OptionType } from "../../../types";
 import MathContent from "../../MathContent";
+import QuestionImage from "../../QuestionImage";
 
 interface QuestionDisplayProps {
   question: Question;
@@ -15,16 +16,9 @@ const QuestionDisplay: React.FC<QuestionDisplayProps> = memo(
 
     return (
       <div className="mb-6 rounded-2xl bg-slate-50/70 p-4 ring-1 ring-slate-200 md:p-6">
-        {question.imageUrl && (
-          <div className="mb-4">
-            <img
-              src={question.imageUrl}
-              alt="Hình ảnh minh họa"
-              className="max-w-full md:max-w-lg mx-auto rounded-lg shadow-sm"
-            />
-          </div>
-        )}
         <MathContent content={question.content} className="mb-5 text-xl font-semibold leading-8 text-slate-900" />
+        <QuestionImage src={question.imageUrl} alt="Hình của câu hỏi" className="mb-5 rounded-xl bg-white p-3 ring-1 ring-slate-200" />
+        {isMultipleChoice && <p className="mb-3 text-sm font-semibold text-sky-700">Câu này có thể chọn nhiều đáp án.</p>}
         <div className="space-y-3">
           {question.options.map((option: OptionType, index) => (
             <label
@@ -46,11 +40,14 @@ const QuestionDisplay: React.FC<QuestionDisplayProps> = memo(
                   }
                 }}
                 disabled={option.id == null}
-                className={`h-5 w-5 text-sky-600 focus:ring-sky-500 ${
+                className={`h-5 w-5 shrink-0 text-sky-600 focus:ring-sky-500 ${
                   isMultipleChoice ? "rounded-sm" : ""
                 }`}
               />
-              <MathContent as="span" content={option.content} className="ml-4 text-slate-700" />
+              <span className="ml-4 min-w-0 flex-1 space-y-2">
+                {option.content && <MathContent as="span" content={option.content} className="block text-slate-700" />}
+                <QuestionImage src={option.imageUrl} alt={`Hình của phương án ${index + 1}`} size="option" zoomable={false} />
+              </span>
             </label>
           ))}
         </div>

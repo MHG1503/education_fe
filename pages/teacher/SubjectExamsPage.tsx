@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
+import { Alert, App, Skeleton } from "antd";
 import Card from "../../components/Card";
 import apiService from "../../services/api";
+import { loadMyAssignments } from "../../services/teacherScope";
 import type { Subject, Question, PagedResponse, QuestionType } from "../../types";
 
 import QuestionList from "../../components/teacher/subject-exams/QuestionList";
@@ -13,6 +15,7 @@ const SubjectExamsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const subjectId = Number(id);
 
+  const { message, modal } = App.useApp();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [questionsPage, setQuestionsPage] =
     useState<PagedResponse<Question> | null>(null);
@@ -42,6 +45,10 @@ const SubjectExamsPage: React.FC = () => {
     const requestId = ++requestSequence.current;
     try {
       setIsLoading(true);
+      const assignments = await loadMyAssignments();
+      if (assignments && !assignments.some((item) => item.subjectId === subjectId)) {
+        throw new Error("Bạn không được phân công môn này. Hãy quay lại Kho câu hỏi để chọn môn của mình.");
+      }
       const [subjectData, questionsData] = await Promise.all([
         apiService.subjects.getDetail(subjectId),
         apiService.questions.getList({
@@ -80,12 +87,22 @@ const SubjectExamsPage: React.FC = () => {
     setSearchKeyword(""); // Clear search to ensure new question is visible
     fetchData();
   };
-  const handleDeleteQuestion = async (questionId: number) => {
-    if (window.confirm("Bạn có chắc muốn xóa câu hỏi này?")) {
-      await apiService.questions.delete(questionId);
-      fetchData();
-    }
-  };
+  const handleDeleteQuestion = (questionId: number) => modal.confirm({
+    title: "Xóa câu hỏi này?",
+    content: "Câu hỏi đang dùng trong đề hoặc đã có bài làm sẽ không xóa được.",
+    okText: "Xóa câu hỏi", cancelText: "Hủy", okButtonProps: { danger: true },
+    onOk: async () => {
+      try {
+        await apiService.questions.delete(questionId);
+        message.success("Đã xóa câu hỏi.");
+        // Xóa câu cuối của trang thì lùi về trang trước thay vì hiện trang rỗng.
+        if (questionsPage?.content.length === 1 && currentPage > 1) setCurrentPage(currentPage - 1);
+        else await fetchData();
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : "Không thể xóa câu hỏi.");
+      }
+    },
+  });
 
   const handlePageChange = (newPage: number) => {
     if (newPage > 0 && newPage <= (questionsPage?.totalPages ?? 1)) {
@@ -121,8 +138,8 @@ const SubjectExamsPage: React.FC = () => {
     );
   };
 
-  if (isLoading && !questionsPage) return <p>Đang tải dữ liệu...</p>;
-  if (error) return <p className="text-red-500">Lỗi: {error}</p>;
+  if (isLoading && !questionsPage) return <Card><Skeleton active paragraph={{ rows: 8 }} /></Card>;
+  if (error) return <Alert showIcon type="error" message="Không tải được câu hỏi" description={error} action={<Button size="sm" variant="light" onClick={() => void fetchData()}>Thử lại</Button>} />;
 
   const questions = questionsPage?.content || [];
 
@@ -173,6 +190,7 @@ const SubjectExamsPage: React.FC = () => {
         onSave={handleSaveQuestion}
         editingQuestionId={editingQuestionId}
         subjectId={subjectId}
+        subjectName={subject?.subjectName || ""}
       />
       <ImportQuestionsModal
         isOpen={isImportModalOpen}

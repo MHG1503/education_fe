@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { App } from "antd";
 import Button from "../Button";
 import Input from "../Input";
 import type { Grade, SaveGradeRequest, EducationLevel } from "../../types";
@@ -9,6 +10,7 @@ interface GradeModalProps {
   onSave: (data: SaveGradeRequest) => Promise<void>;
   editingGrade: Grade | null;
   educationLevels: EducationLevel[];
+  defaultLevelId?: number;
 }
 
 const GradeModal: React.FC<GradeModalProps> = ({
@@ -17,10 +19,12 @@ const GradeModal: React.FC<GradeModalProps> = ({
   onSave,
   editingGrade,
   educationLevels,
+  defaultLevelId,
 }) => {
   const [formData, setFormData] = useState({ gradeName: "", imageUrl: "" });
   const [educationLevelId, setEducationLevelId] = useState<number | "">("");
   const [isSaving, setIsSaving] = useState(false);
+  const { message } = App.useApp();
 
   useEffect(() => {
     if (isOpen) {
@@ -35,21 +39,21 @@ const GradeModal: React.FC<GradeModalProps> = ({
         setEducationLevelId(level ? level.id : "");
       } else {
         setFormData({ gradeName: "", imageUrl: "" });
-        setEducationLevelId("");
+        setEducationLevelId(defaultLevelId ?? "");
       }
     }
-  }, [editingGrade, isOpen, educationLevels]);
+  }, [defaultLevelId, editingGrade, isOpen, educationLevels]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = formData.gradeName.trim();
 
     if (!trimmedName) {
-      alert("Vui lòng điền tên khối lớp.");
+      message.warning("Vui lòng điền tên khối lớp.");
       return;
     }
     if (!educationLevelId) {
-      alert("Vui lòng chọn cấp học.");
+      message.warning("Vui lòng chọn cấp học.");
       return;
     }
 
@@ -87,8 +91,10 @@ const GradeModal: React.FC<GradeModalProps> = ({
             {editingGrade ? "Cập nhật khối lớp" : "Tạo khối lớp mới"}
           </h3>
           <button
+            type="button"
+            aria-label="Đóng"
             onClick={onClose}
-            className="text-slate-500 hover:text-slate-800"
+            className="-m-2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -110,7 +116,7 @@ const GradeModal: React.FC<GradeModalProps> = ({
           <div>
             <label
               htmlFor="educationLevel"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-semibold text-slate-700"
             >
               Cấp học
             </label>
@@ -119,7 +125,7 @@ const GradeModal: React.FC<GradeModalProps> = ({
               value={educationLevelId}
               onChange={(e) => setEducationLevelId(Number(e.target.value))}
               required
-              className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-sky-500 focus:border-sky-500 sm:text-sm rounded-md"
+              className="mt-2 block h-11 w-full px-3 text-base sm:text-sm"
             >
               <option value="" disabled>
                 -- Chọn cấp học --

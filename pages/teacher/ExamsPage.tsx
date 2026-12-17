@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Card from "../../components/Card";
 import apiService from "../../services/api";
+import { loadManagedSubjects, NO_SUBJECT_HINT } from "../../services/teacherScope";
 import type { Subject, SaveSubjectRequest } from "../../types";
 import SubjectCard from "../../components/teacher/SubjectCard";
 import SubjectModal from "../../components/teacher/SubjectModal";
-import { Input, Pagination } from "antd";
+import { App, Empty, Input, Pagination, Skeleton } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 
 const PAGE_SIZE = 9;
@@ -15,6 +16,9 @@ const DEFAULT_SUBJECTS: SaveSubjectRequest[] = [
 ].map((subjectName) => ({ subjectName }));
 
 const ExamsPage: React.FC = () => {
+  const { message, modal } = App.useApp();
+  // Backend chỉ cho quản trị viên tạo, sửa, xóa môn học.
+  const isAdmin = (JSON.parse(localStorage.getItem("user") || "{}") as { role?: string }).role === "ADMIN";
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,12 +31,17 @@ const ExamsPage: React.FC = () => {
   const fetchSubjects = useCallback(async () => {
     try {
       setIsLoading(true);
-      const response = await apiService.subjects.getList(0, 50);
+      if (!isAdmin) {
+        setSubjects(await loadManagedSubjects());
+        setError(null);
+        return;
+      }
+      const response = await apiService.subjects.getList(0, 100);
       const existingNames = new Set(response.content.map((item) => item.subjectName.trim().toLocaleLowerCase("vi")));
       const missingSubjects = DEFAULT_SUBJECTS.filter((item) => !existingNames.has(item.subjectName.trim().toLocaleLowerCase("vi")));
       if (missingSubjects.length > 0) {
         await Promise.all(missingSubjects.map((item) => apiService.subjects.save(item)));
-        const refreshed = await apiService.subjects.getList(0, 50);
+        const refreshed = await apiService.subjects.getList(0, 100);
         setSubjects(refreshed.content);
       } else {
         setSubjects(response.content);
@@ -42,12 +51,12 @@ const ExamsPage: React.FC = () => {
       if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError("An unexpected error occurred.");
+        setError("Không thể tải danh sách môn học.");
       }
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     fetchSubjects();
@@ -63,45 +72,36 @@ const ExamsPage: React.FC = () => {
     setIsSubjectModalOpen(true);
   };
 
-  const handleDeleteSubject = async (subjectId: number) => {
-    if (
-      window.confirm(
-        "Bạn có chắc chắn muốn xóa môn học này? Mọi câu hỏi và bài thi liên quan cũng có thể bị ảnh hưởng."
-      )
-    ) {
+  const handleDeleteSubject = (subjectId: number) => modal.confirm({
+    title: "Xóa môn học này?",
+    content: "Môn đang có câu hỏi, đề kiểm tra hoặc phân công giảng dạy sẽ không xóa được.",
+    okText: "Xóa môn", cancelText: "Hủy", okButtonProps: { danger: true },
+    onOk: async () => {
       try {
         await apiService.subjects.delete(subjectId);
+        message.success("Đã xóa môn học.");
         await fetchSubjects();
-        alert("Xóa môn học thành công!");
       } catch (err) {
-        if (err instanceof Error) {
-          alert(`Lỗi khi xóa môn học: ${err.message}`);
-        }
+        message.error(err instanceof Error ? err.message : "Không thể xóa môn học.");
       }
-    }
-  };
+    },
+  });
 
   const handleSaveSubject = async (data: SaveSubjectRequest) => {
     try {
       await apiService.subjects.save(data);
       setIsSubjectModalOpen(false);
       await fetchSubjects();
-      alert(
-        editingSubject
-          ? "Cập nhật môn học thành công!"
-          : "Tạo môn học thành công!"
-      );
+      message.success(editingSubject ? "Đã cập nhật môn học." : "Đã thêm môn học.");
     } catch (err) {
-      if (err instanceof Error) {
-        alert(`Lỗi khi lưu môn học: ${err.message}`);
-      }
+      message.error(err instanceof Error ? err.message : "Không thể lưu môn học.");
       // Re-throw to indicate saving failed
       throw err;
     }
   };
 
-  if (isLoading) {
-    return <div>Đang tải danh sách môn học...</div>;
+  if (isLoading && !subjects.length) {
+    return <Card><Skeleton active paragraph={{ rows: 6 }} /></Card>;
   }
 
   if (error) {
@@ -122,7 +122,7 @@ const ExamsPage: React.FC = () => {
             <p className="mt-2 text-slate-600">Chọn một môn để thêm, nhập Excel, chỉnh sửa và tái sử dụng câu hỏi. Việc đặt lịch và công bố nằm ở mục Kỳ thi & lịch thi.</p>
           </div>
           <div className="rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-900">
-            <strong>{subjects.length} môn học</strong><span className="mx-2 text-sky-300">•</span>Nhấn vào thẻ để mở kho
+            <strong>{subjects.length} môn {isAdmin ? "học" : "được phân công"}</strong><span className="mx-2 text-sky-300">•</span>Nhấn vào thẻ để mở kho
           </div>
         </div>
       </div>
@@ -135,11 +135,12 @@ const ExamsPage: React.FC = () => {
           <SubjectCard
             key={subject.id}
             subject={subject}
+            canManage={isAdmin}
             onEdit={handleOpenEditModal}
             onDelete={handleDeleteSubject}
           />
         ))}
-        {safePage === 1 && <div onClick={handleOpenCreateModal} className="h-full cursor-pointer">
+        {isAdmin && safePage === 1 && <button type="button" onClick={handleOpenCreateModal} className="h-full min-h-44 w-full rounded-2xl text-left">
           <Card className="border-2 border-dashed border-slate-300 hover:border-sky-500 hover:text-sky-600 transition-colors flex flex-col items-center justify-center text-slate-500 h-full">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -157,8 +158,9 @@ const ExamsPage: React.FC = () => {
             </svg>
             <h3 className="font-bold">Thêm môn vào kho</h3>
           </Card>
-        </div>}
+        </button>}
       </div>
+      {filteredSubjects.length === 0 && <Empty className="mt-6" description={keyword ? "Không tìm thấy môn học phù hợp" : isAdmin ? "Chưa có môn học nào" : NO_SUBJECT_HINT} />}
       {filteredSubjects.length > PAGE_SIZE && <div className="mt-6 flex justify-center"><Pagination current={safePage} pageSize={PAGE_SIZE} total={filteredSubjects.length} showSizeChanger={false} onChange={setPage} /></div>}
 
       <SubjectModal

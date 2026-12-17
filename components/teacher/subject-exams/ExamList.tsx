@@ -5,6 +5,7 @@ import { getExamStatus } from "../../../services/examExport";
 
 interface ExamListProps {
   exams: Exam[];
+  isFiltered: boolean;
   onEditExam: (exam: Exam) => void;
   onDeleteExam: (examId: number) => void;
   onExportExam: (exam: Exam, format: "pdf" | "word") => void;
@@ -13,6 +14,7 @@ interface ExamListProps {
 
 const ExamList: React.FC<ExamListProps> = ({
   exams,
+  isFiltered,
   onEditExam,
   onDeleteExam,
   onExportExam,
@@ -30,7 +32,7 @@ const ExamList: React.FC<ExamListProps> = ({
           {exams.map((exam) => (
             <li
               key={exam.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-sky-200 hover:shadow-md md:flex md:items-center md:justify-between"
+              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-sky-200 hover:shadow-md lg:flex lg:items-center lg:justify-between lg:gap-4"
             >
               <div className="min-w-0">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -44,10 +46,11 @@ const ExamList: React.FC<ExamListProps> = ({
                   {(() => { const status = getExamStatus(exam); return <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${colors[status]}`}>{labels[status]}</span>; })()}
                 </div>
                 <p className="text-sm text-slate-500">
-                  {exam.description || "Không có mô tả"} · {exam.questions?.length ?? 0} câu · {exam.durationMinutes} phút
+                  {exam.description || "Không có mô tả"} · {exam.durationMinutes} phút · {exam.time ? new Date(exam.time.replace(" ", "T")).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "Không giới hạn giờ mở"} · {exam.className ? `Chỉ lớp ${exam.className}` : "Mọi học sinh, kể cả chưa có lớp"}
                 </p>
+                {!exam.isPublished && <p className="text-sm font-medium text-amber-700">Học sinh chưa thấy đề này. Bấm Công bố để mở.</p>}
               </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2 md:mt-0 md:justify-end">
+              <div className="mt-4 flex shrink-0 flex-wrap items-center gap-2 lg:mt-0 lg:flex-nowrap lg:justify-end">
                 <Button variant="ghost" size="sm" onClick={() => onExportExam(exam, "pdf")}>PDF</Button>
                 <Button variant="ghost" size="sm" onClick={() => onExportExam(exam, "word")}>Word</Button>
                 <Button variant={exam.isPublished ? "light" : "success"} size="sm" onClick={() => onTogglePublished(exam)}>{exam.isPublished ? "Ẩn đề" : "Công bố"}</Button>
@@ -71,7 +74,7 @@ const ExamList: React.FC<ExamListProps> = ({
         </ul>
       ) : (
         <p className="text-slate-500 text-center py-4">
-          Chưa có bài thi nào được tạo.
+          {isFiltered ? "Không có đề phù hợp với bộ lọc." : "Chưa có đề nào. Chọn môn ở phía trên rồi bấm “Tạo đề”."}
         </p>
       )}
     </div>

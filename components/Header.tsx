@@ -14,7 +14,7 @@ const Header: React.FC = () => {
       <Link to="/" className="flex items-center gap-3"><BrandMark className="h-12 w-12"/><div><b className="block text-xl text-[#12325b]">LEARNOVA</b><small className="text-slate-500">Nền tảng kiểm tra số, khơi nguồn tự học</small></div></Link>
       <nav className="hidden items-center gap-7 lg:flex">{nav}</nav>
       <div className="hidden items-center gap-2 sm:flex"><Button as={Link} to="/login" variant="ghost">Đăng nhập</Button><Button as={Link} to="/register">Đăng ký miễn phí</Button></div>
-      <button className="rounded-xl border border-slate-200 p-2.5 lg:hidden" onClick={()=>setOpen(!open)} aria-label="Mở menu">{open?<CloseOutlined/>:<MenuOutlined/>}</button>
+      <button type="button" className="rounded-xl border border-slate-200 p-2.5 lg:hidden" onClick={()=>setOpen(!open)} aria-expanded={open} aria-label={open?"Đóng menu":"Mở menu"}>{open?<CloseOutlined/>:<MenuOutlined/>}</button>
     </div>
     {open&&<div className="border-t bg-white p-4 lg:hidden"><nav className="flex flex-col items-stretch gap-2">{nav}<Button as={Link} to="/login" variant="light">Đăng nhập</Button><Button as={Link} to="/register">Đăng ký miễn phí</Button></nav></div>}
   </header>;

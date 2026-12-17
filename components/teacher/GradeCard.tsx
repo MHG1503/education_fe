@@ -1,20 +1,25 @@
 import React from "react";
 import Card from "../Card";
+import { Link } from "react-router-dom";
 import type { Grade } from "../../types";
 
 interface GradeCardProps {
   grade: Grade;
+  classCount: number;
+  studentCount: number;
   onEdit: (grade: Grade) => void;
   onDelete: (gradeId: number) => void;
 }
 
-const GradeCard: React.FC<GradeCardProps> = ({ grade, onEdit, onDelete }) => {
+const GradeCard: React.FC<GradeCardProps> = ({ grade, classCount, studentCount, onEdit, onDelete }) => {
   return (
     <Card className="group relative hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 h-full flex flex-col p-0 overflow-hidden min-h-[180px]">
-      <div className="absolute top-3 right-3 z-10 flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+      <div className="absolute top-3 right-3 z-10 flex items-center space-x-1 opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         <button
+          type="button"
+          aria-label={`Sửa ${grade.gradeName}`}
           onClick={() => onEdit(grade)}
-          className="p-2 text-slate-600 bg-white/80 backdrop-blur-sm hover:text-sky-600 rounded-full hover:bg-white transition-colors"
+          className="p-2 text-slate-700 bg-white/90 shadow-sm backdrop-blur-sm hover:text-sky-600 rounded-full hover:bg-white transition-colors"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -32,8 +37,10 @@ const GradeCard: React.FC<GradeCardProps> = ({ grade, onEdit, onDelete }) => {
           </svg>
         </button>
         <button
+          type="button"
+          aria-label={`Xóa ${grade.gradeName}`}
           onClick={() => onDelete(grade.id)}
-          className="p-2 text-slate-600 bg-white/80 backdrop-blur-sm hover:text-red-600 rounded-full hover:bg-white transition-colors"
+          className="p-2 text-slate-700 bg-white/90 shadow-sm backdrop-blur-sm hover:text-red-600 rounded-full hover:bg-white transition-colors"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -79,8 +86,9 @@ const GradeCard: React.FC<GradeCardProps> = ({ grade, onEdit, onDelete }) => {
         )}
         <h3 className="text-xl font-bold text-slate-800">{grade.gradeName}</h3>
         <p className="text-sm text-slate-500">
-          {grade.educationLevelName || "Chưa phân cấp"}
+          <span className="block">{grade.educationLevelName || "Chưa phân cấp"}</span>{classCount} lớp · {studentCount} học sinh
         </p>
+        <Link to={`/teacher/classes?grade=${grade.id}`} className="text-sm font-semibold text-blue-600! hover:text-blue-800!">Xem các lớp →</Link>
       </div>
     </Card>
   );

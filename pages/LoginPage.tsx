@@ -71,7 +71,7 @@ const LoginPage: React.FC = () => {
           onChange={(e) => setUsername(e.target.value)}
           required
           placeholder="Nhập email đã đăng ký"
-          prefix={<UserOutlined className="text-slate-400" />}
+          prefix={<UserOutlined className="text-slate-400!" />}
           autoComplete="username"
         />
 
@@ -94,7 +94,7 @@ const LoginPage: React.FC = () => {
             onChange={(e) => setPassword(e.target.value)}
             required
             placeholder="Nhập mật khẩu"
-            prefix={<LockOutlined className="text-slate-400" />}
+            prefix={<LockOutlined className="text-slate-400!" />}
             autoComplete="current-password"
           />
         </div>

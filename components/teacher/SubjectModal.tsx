@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { App } from "antd";
 import Button from "../Button";
 import Input from "../Input";
 import type { Subject, SaveSubjectRequest } from "../../types";
@@ -19,6 +20,7 @@ const SubjectModal: React.FC<SubjectModalProps> = ({
   // Internal state uses simple names for easier form handling
   const [formData, setFormData] = useState({ name: "", imageUrl: "" });
   const [isSaving, setIsSaving] = useState(false);
+  const { message } = App.useApp();
 
   useEffect(() => {
     if (editingSubject) {
@@ -36,7 +38,7 @@ const SubjectModal: React.FC<SubjectModalProps> = ({
     const trimmedName = formData.name.trim();
 
     if (!trimmedName) {
-      alert("Vui lòng điền đầy đủ tên môn học.");
+      message.warning("Vui lòng điền đầy đủ tên môn học.");
       return;
     }
     setIsSaving(true);
@@ -50,6 +52,8 @@ const SubjectModal: React.FC<SubjectModalProps> = ({
 
     try {
       await onSave(dataToSave);
+    } catch {
+      // Trang cha đã báo lỗi; giữ form mở để sửa.
     } finally {
       setIsSaving(false);
     }
@@ -71,8 +75,10 @@ const SubjectModal: React.FC<SubjectModalProps> = ({
             {editingSubject ? "Cập nhật môn học" : "Tạo môn học mới"}
           </h3>
           <button
+            type="button"
+            aria-label="Đóng"
             onClick={onClose}
-            className="text-slate-500 hover:text-slate-800"
+            className="-m-2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

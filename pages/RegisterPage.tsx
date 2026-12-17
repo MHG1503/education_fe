@@ -72,7 +72,7 @@ const RegisterPage: React.FC = () => {
               <CopyOutlined /> Sao chép mã
             </Button>
           </div>
-          <Alert showIcon type="info" message="Bạn chưa thuộc lớp nào" description="Hãy gửi mã này cho giáo viên. Chỉ giáo viên hoặc quản trị viên mới có thể thêm bạn vào lớp." />
+          <Alert showIcon type="info" message="Bạn có thể học tự do ngay" description="Sau khi đăng nhập, vào Khám phá đề để làm đề công khai. Bạn có thể gửi mã này cho giáo viên nếu muốn nhận đề riêng của lớp." />
           <Button className="h-12! w-full text-base!" onClick={() => navigate("/login")}>Đến trang đăng nhập</Button>
         </div>
       </AuthLayout>
@@ -96,7 +96,7 @@ const RegisterPage: React.FC = () => {
           onChange={(e) => setFullName(e.target.value)}
           required
           placeholder="Nguyễn Minh Anh"
-          prefix={<UserOutlined className="text-slate-400" />}
+          prefix={<UserOutlined className="text-slate-400!" />}
           autoComplete="name"
         />
         <Input
@@ -107,7 +107,7 @@ const RegisterPage: React.FC = () => {
           onChange={(e) => setUsername(e.target.value)}
           required
           placeholder="Chọn tên đăng nhập"
-          prefix={<UserOutlined className="text-slate-400" />}
+          prefix={<UserOutlined className="text-slate-400!" />}
           autoComplete="username"
         />
 
@@ -119,7 +119,7 @@ const RegisterPage: React.FC = () => {
           onChange={(e) => setEmail(e.target.value)}
           required
           placeholder="you@example.com"
-          prefix={<MailOutlined className="text-slate-400" />}
+          prefix={<MailOutlined className="text-slate-400!" />}
           autoComplete="email"
         />
 
@@ -132,7 +132,7 @@ const RegisterPage: React.FC = () => {
           required
           minLength={8}
           placeholder="Tối thiểu 8 ký tự"
-          prefix={<LockOutlined className="text-slate-400" />}
+          prefix={<LockOutlined className="text-slate-400!" />}
           autoComplete="new-password"
         />
         <Input
@@ -143,7 +143,7 @@ const RegisterPage: React.FC = () => {
           onChange={(e) => setConfirmPassword(e.target.value)}
           required
           placeholder="Nhập lại mật khẩu"
-          prefix={<LockOutlined className="text-slate-400" />}
+          prefix={<LockOutlined className="text-slate-400!" />}
           autoComplete="new-password"
         />
 

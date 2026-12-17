@@ -5,6 +5,7 @@ import type { Subject } from "../../types";
 
 interface SubjectCardProps {
   subject: Subject;
+  canManage: boolean;
   onEdit: (subject: Subject) => void;
   onDelete: (subjectId: number) => void;
 }
@@ -100,6 +101,7 @@ const subjectArtwork: Record<string, { symbol: string; caption: string; gradient
 
 const SubjectCard: React.FC<SubjectCardProps> = ({
   subject,
+  canManage,
   onEdit,
   onDelete,
 }) => {
@@ -113,10 +115,12 @@ const SubjectCard: React.FC<SubjectCardProps> = ({
 
   return (
     <Card className="group relative hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 h-full flex flex-col p-0 overflow-hidden">
-      <div className="absolute top-3 right-3 z-10 flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+      {canManage && <div className="absolute top-3 right-3 z-10 flex items-center space-x-1 opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         <button
+          type="button"
+          aria-label={`Sửa môn ${subject.subjectName}`}
           onClick={() => onEdit(subject)}
-          className="p-2 text-slate-600 bg-white/80 backdrop-blur-sm hover:text-sky-600 rounded-full hover:bg-white transition-colors"
+          className="p-2 text-slate-700 bg-white/90 shadow-sm backdrop-blur-sm hover:text-sky-600 rounded-full hover:bg-white transition-colors"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -134,8 +138,10 @@ const SubjectCard: React.FC<SubjectCardProps> = ({
           </svg>
         </button>
         <button
+          type="button"
+          aria-label={`Xóa môn ${subject.subjectName}`}
           onClick={() => onDelete(subject.id)}
-          className="p-2 text-slate-600 bg-white/80 backdrop-blur-sm hover:text-red-600 rounded-full hover:bg-white transition-colors"
+          className="p-2 text-slate-700 bg-white/90 shadow-sm backdrop-blur-sm hover:text-red-600 rounded-full hover:bg-white transition-colors"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -152,9 +158,9 @@ const SubjectCard: React.FC<SubjectCardProps> = ({
             />
           </svg>
         </button>
-      </div>
+      </div>}
 
-      <Link to={`/teacher/exams/${subject.id}`} className="block">
+      <Link to={`/teacher/exams/${subject.id}`} className="block" tabIndex={-1} aria-hidden="true">
         <div className="h-40 bg-slate-100 flex items-center justify-center overflow-hidden">
           {subject.imageUrl && !imageFailed ? (
             <img
@@ -183,7 +189,7 @@ const SubjectCard: React.FC<SubjectCardProps> = ({
         <div className="mt-4">
           <Link
             to={`/teacher/exams/${subject.id}`}
-            className="flex items-center text-sky-600 font-semibold text-sm"
+            className="flex items-center text-sky-700! font-semibold text-sm"
           >
             <span>Mở kho câu hỏi</span>
             <svg

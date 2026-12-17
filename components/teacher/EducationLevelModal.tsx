@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { App } from "antd";
 import Button from "../Button";
 import Input from "../Input";
 import type { EducationLevel, SaveEducationLevelRequest } from "../../types";
@@ -18,6 +19,7 @@ const EducationLevelModal: React.FC<EducationLevelModalProps> = ({
 }) => {
   const [formData, setFormData] = useState({ name: "", code: "" });
   const [isSaving, setIsSaving] = useState(false);
+  const { message } = App.useApp();
 
   useEffect(() => {
     if (editingLevel) {
@@ -33,7 +35,7 @@ const EducationLevelModal: React.FC<EducationLevelModalProps> = ({
     const trimmedCode = formData.code.trim();
 
     if (!trimmedName || !trimmedCode) {
-      alert("Vui lòng điền đầy đủ Tên và Mã cấp học.");
+      message.warning("Vui lòng điền đầy đủ Tên và Mã cấp học.");
       return;
     }
     setIsSaving(true);
@@ -46,6 +48,8 @@ const EducationLevelModal: React.FC<EducationLevelModalProps> = ({
 
     try {
       await onSave(dataToSave);
+    } catch {
+      // Trang cha đã báo lỗi; giữ form mở để sửa.
     } finally {
       setIsSaving(false);
     }
@@ -67,8 +71,10 @@ const EducationLevelModal: React.FC<EducationLevelModalProps> = ({
             {editingLevel ? "Cập nhật cấp học" : "Tạo cấp học mới"}
           </h3>
           <button
+            type="button"
+            aria-label="Đóng"
             onClick={onClose}
-            className="text-slate-500 hover:text-slate-800"
+            className="-m-2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
