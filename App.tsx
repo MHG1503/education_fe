@@ -54,8 +54,8 @@ function App() {
           <Route path="/teacher" element={<ProtectedRoute allowedRoles={["TEACHER", "ADMIN", "MANAGER"]}><TeacherLayout /></ProtectedRoute>}>
             <Route index element={<TeacherDashboard />} />
             <Route path="profile" element={<TeacherProfilePage />} />
-            <Route path="education-levels" element={<EducationLevelsPage />} />
-            <Route path="grades" element={<ClassesPage />} />
+            <Route path="education-levels" element={<ProtectedRoute allowedRoles={["ADMIN"]}><EducationLevelsPage /></ProtectedRoute>} />
+            <Route path="grades" element={<ProtectedRoute allowedRoles={["ADMIN"]}><ClassesPage /></ProtectedRoute>} />
             <Route path="classes" element={<SchoolClassesPage />} />
             <Route path="classes/:classId" element={<SchoolClassDetailPage />} />
             <Route path="exams" element={<ExamsPage />} />

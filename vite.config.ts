@@ -14,9 +14,6 @@ export default defineConfig({
           if (moduleId.includes("node_modules/mathlive")) {
             return "editor";
           }
-          if (moduleId.includes("node_modules/xlsx")) {
-            return "spreadsheet";
-          }
           if (moduleId.includes("node_modules/antd") || moduleId.includes("node_modules/@ant-design")) {
             return "ant-design";
           }

@@ -38,7 +38,7 @@ const UserDetailPage: React.FC = () => {
   const [scoreFilter, setScoreFilter] = useState<"all" | "pass" | "fail">("all");
 
   const fetchUser = useCallback(async () => {
-    if (isNaN(numericUserId)) return;
+    if (isNaN(numericUserId)) { setError("Mã người dùng không hợp lệ."); setIsLoading(false); return; }
     try {
       const userResponse = await apiService.user.getList({
         id: userId,
